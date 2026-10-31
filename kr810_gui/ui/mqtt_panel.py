@@ -1,7 +1,9 @@
 """MQTT tab: connection status and operator-selectable trigger/completion route.
 
 The panel only collects text and delegates validation, persistence and
-resubscription to ``RosNode.set_mqtt_flow_config``. It never publishes.
+resubscription to ``RosNode.set_mqtt_flow_config``. It never publishes to a
+real broker. Only with the offline backend (``python3 -m kr810_gui.offline``)
+it shows a button that injects the trigger into the in-memory loopback broker.
 """
 
 from PySide6.QtWidgets import (
@@ -37,11 +39,31 @@ class MqttPanel(QWidget):
         row.addWidget(self.conn_chip)
         row.addStretch(1)
         conn.addLayout(row)
-        conn.addWidget(label(f"Broker: {MQTT_HOST}:{MQTT_PORT}", "Muted"))
-        conn.addWidget(
-            label("Đổi broker trong file .env.local rồi khởi động lại ứng dụng.", "Hint", wrap=True)
-        )
+        self.offline = callable(getattr(ros, "simulate_trigger", None))
+        if self.offline:
+            conn.addWidget(label("Broker: nội bộ (giả lập offline, không có mạng)", "Muted"))
+        else:
+            conn.addWidget(label(f"Broker: {MQTT_HOST}:{MQTT_PORT}", "Muted"))
+            conn.addWidget(
+                label("Đổi broker trong file .env.local rồi khởi động lại ứng dụng.", "Hint", wrap=True)
+            )
         layout.addWidget(conn_card)
+
+        # --- Offline simulated ESP32 (offline backend only) --------------------
+        if self.offline:
+            sim_card, sim = card("Giả lập ESP32 (offline)")
+            sim.addWidget(
+                label(
+                    "Gửi tin kích hoạt vào broker nội bộ, như khi cảm biến phát hiện vật. "
+                    "Chỉ có tác dụng khi EXPORT/IMPORT đang chờ.",
+                    "Hint",
+                    wrap=True,
+                )
+            )
+            self.simulate_button = button("Gửi tín hiệu kích hoạt", "primary")
+            self.simulate_button.clicked.connect(lambda: self.ros.simulate_trigger())
+            sim.addWidget(self.simulate_button)
+            layout.addWidget(sim_card)
 
         # --- Route -----------------------------------------------------------
         route_card, route = card("Luồng tín hiệu EXPORT / IMPORT")

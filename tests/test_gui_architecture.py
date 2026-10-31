@@ -254,7 +254,7 @@ class GuiArchitectureTests(unittest.TestCase):
         import kr810_gui.ui.main_window as main_window
         gui_source = inspect.getsource(main_window.RobotGUI)
         ros_source = (
-            Path(__file__).resolve().parents[1] / "kr810_gui" / "ros_node.py"
+            Path(__file__).resolve().parents[1] / "kr810_gui" / "application" / "core.py"
         ).read_text(encoding="utf-8")
         self.assertIn("joint_update_signal = Signal(object)", gui_source)
         self.assertIn("status_signal = Signal(object)", gui_source)

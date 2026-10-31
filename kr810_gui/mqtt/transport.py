@@ -2,7 +2,12 @@
 
 import json
 
-import paho.mqtt.client as mqtt
+try:  # Paho is required on the lab machine; offline tools run without it.
+    import paho.mqtt.client as mqtt
+except ImportError:  # pragma: no cover - depends on the installed packages
+    mqtt = None
+
+MQTT_ERR_SUCCESS = 0 if mqtt is None else mqtt.MQTT_ERR_SUCCESS
 
 from ..settings.mqtt import (
     MQTT_HOST,
@@ -56,6 +61,8 @@ class MqttTransport:
     def _create_client(self):
         if self._client_factory is not None:
             return self._client_factory()
+        if mqtt is None:
+            raise RuntimeError("paho-mqtt is not installed")
         try:
             return mqtt.Client(mqtt.CallbackAPIVersion.VERSION1)
         except Exception:
@@ -134,7 +141,7 @@ class MqttTransport:
                 retain=bool(retain),
             )
             self.last_error = ""
-            return getattr(info, "rc", mqtt.MQTT_ERR_SUCCESS) == mqtt.MQTT_ERR_SUCCESS
+            return getattr(info, "rc", MQTT_ERR_SUCCESS) == MQTT_ERR_SUCCESS
         except Exception as exc:
             self.last_error = f"{type(exc).__name__}: {exc}"
             return False

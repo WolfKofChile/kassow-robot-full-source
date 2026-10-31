@@ -165,6 +165,12 @@ class RobotGUI(QMainWindow):
         self.chip_kord.setToolTip("Phản hồi khớp trực tiếp từ robot (bắt buộc cho MoveJoint tự động)")
         for widget in (self.chip_robot, self.chip_kord, self.chip_mqtt):
             row.addWidget(widget)
+        if str(getattr(self.ros, "backend_name", "")).upper().startswith("OFFLINE"):
+            self.chip_offline = chip("GIẢ LẬP OFFLINE", "warn")
+            self.chip_offline.setToolTip(
+                "Robot, KORD và broker đều là giả lập trong máy. Không có lệnh nào tới robot thật."
+            )
+            row.addWidget(self.chip_offline)
         row.addStretch(1)
 
         self.enable_toggle = QPushButton("ĐIỀU KHIỂN: TẮT")

@@ -19,7 +19,8 @@ from kr810_gui.mqtt.flow_config import (
 from kr810_gui.mqtt.transport import MqttTransport
 from kr810_gui.runtime.mqtt_flow_config import MqttFlowConfigRepository
 
-ROS_NODE_PATH = Path(__file__).resolve().parents[1] / "kr810_gui" / "ros_node.py"
+APP_CORE_PATH = Path(__file__).resolve().parents[1] / "kr810_gui" / "application" / "core.py"
+WORKFLOW_PATH = Path(__file__).resolve().parents[1] / "kr810_gui" / "application" / "mqtt_workflow.py"
 
 
 def route(**overrides):
@@ -34,8 +35,8 @@ def route(**overrides):
 
 
 def method_source(name):
-    tree = ast.parse(ROS_NODE_PATH.read_text(encoding="utf-8"))
-    node_class = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "RosNode")
+    tree = ast.parse(APP_CORE_PATH.read_text(encoding="utf-8"))
+    node_class = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "RobotApplication")
     method = next(n for n in node_class.body if isinstance(n, ast.FunctionDef) and n.name == name)
     return ast.unparse(method)
 
@@ -152,8 +153,10 @@ class TransportResubscribeTests(unittest.TestCase):
 class RosNodeRouteWiringTests(unittest.TestCase):
     def test_trigger_and_completion_use_the_configured_route(self):
         source = method_source("_mqtt_handle_master_event")
-        self.assertIn("trigger_matches(raw)", source)
-        self.assertIn("if retained:", source)
+        self.assertIn("self.mqtt_workflow.on_trigger(raw, bool(retained), self.mqtt_flow_config)", source)
+        workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
+        self.assertIn("route.trigger_matches(raw_payload)", workflow)
+        self.assertIn("if retained:", workflow)
         source = method_source("_mqtt_finish_robot_task")
         self.assertIn("route.done_topic", source)
         self.assertIn("route.done_payload", source)
@@ -170,7 +173,8 @@ class RosNodeRouteWiringTests(unittest.TestCase):
 
     def test_armed_process_snapshots_route(self):
         source = method_source("start_mqtt_pick_place_process")
-        self.assertIn("'route': route", source)
+        self.assertIn("route = self.mqtt_flow_config", source)
+        self.assertIn("self.mqtt_workflow.arm(", source)
 
 
 if __name__ == "__main__":
