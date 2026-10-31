@@ -24,9 +24,19 @@ if [ ! -f "$BUNDLE" ]; then
     exit 1
 fi
 
-git bundle verify "$BUNDLE" >/dev/null
 git init -q -b main
-git fetch -q "$BUNDLE" "main:main" "$BRANCH:$BRANCH"
+if ! git bundle verify "$BUNDLE" >/dev/null 2>&1; then
+    rm -rf .git
+    echo "Bundle verification failed: $BUNDLE" >&2
+    exit 1
+fi
+# Fetch into temporary refs (fetching into the unborn current branch is refused).
+git fetch -q "$BUNDLE" "refs/heads/*:refs/bundle/*"
+git update-ref refs/heads/main refs/bundle/main
+git update-ref "refs/heads/$BRANCH" "refs/bundle/$BRANCH"
+for ref in $(git for-each-ref --format='%(refname)' refs/bundle/); do
+    git update-ref -d "$ref"
+done
 git symbolic-ref HEAD "refs/heads/$BRANCH"
 # Build the index from the checked-out branch without touching working files.
 git reset -q --mixed "$BRANCH"

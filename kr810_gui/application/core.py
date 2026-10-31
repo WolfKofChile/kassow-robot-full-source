@@ -465,7 +465,8 @@ class RobotApplication:
         # cannot start later from a process the operator believes is reset.
         self.cancel_mqtt_process("operator_reset", update_process_state=False)
         self._task_abort.clear()
-        self._set_process_state("IDLE", "Ready")
+        if self.process_state.reset("Ready").changed:
+            self._emit_status(force=True)
         self._gui_log("Task state reset -> IDLE")
         return True
 
@@ -828,12 +829,26 @@ class RobotApplication:
                 f"Phase 1 rejected: process state is {process_state}; press RESET TASK first"
             )
             return False
+        if self.mqtt_workflow.state.value == "WAIT_CONVOFF":
+            # Only the trigger itself may start the armed job (it moves the
+            # workflow to ROBOT_TASK first); a manual start would race it.
+            self._gui_log("Phase 1 rejected: EXPORT/IMPORT is armed; ABORT or RESET first")
+            return False
         ok, detail = self.check_start_pose(direction, route.source_approach.joints_deg)
         if not ok:
             self._gui_log(f"Phase 1 rejected: {detail}")
             return False
 
         def worker():
+            try:
+                cycle_worker()
+            except Exception as exc:  # never leave the cell in a running state
+                reason = f"internal error: {type(exc).__name__}: {exc}"
+                self._set_process_state("ERROR", "INTERNAL", reason)
+                self._task_failed(route.task_name, reason)
+                self.telemetry.end_cycle("failed", "INTERNAL", reason)
+
+        def cycle_worker():
             self._start_cycle_telemetry(route, points)
             self._set_process_state(
                 "STARTING",

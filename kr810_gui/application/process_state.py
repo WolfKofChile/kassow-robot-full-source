@@ -149,6 +149,20 @@ class ProcessStateTracker:
             self._state, self._step, self._error = state, step, error
             return TransitionResult(True, changed)
 
+    def reset(self, step="Ready"):
+        """Operator acknowledgement (RESET): back to IDLE from any phase.
+
+        Bypasses the transition table on purpose: it is only called by the
+        application when no task thread, motion or gripper action is active,
+        so a cycle that ended abnormally can never leave the cell stuck.
+        """
+        with self._lock:
+            changed = (self._state, self._step, self._error) != ("IDLE", str(step), "")
+            self._state, self._step, self._error = "IDLE", str(step), ""
+            self._started = 0.0
+            self._finished = 0.0
+            return TransitionResult(True, changed)
+
     @property
     def state(self):
         with self._lock:

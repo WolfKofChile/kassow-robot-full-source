@@ -251,3 +251,40 @@ class MqttFlowTests(OfflineBackendTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RobustnessTests(OfflineBackendTestCase):
+    def test_manual_start_is_refused_while_mqtt_job_is_armed(self):
+        self.backend.set_app_enabled(True)
+        self.assertTrue(self.backend.start_mqtt_pick_place_process("export", **demo_task_kwargs()))
+        self.assertFalse(self.backend.run_phase1_pick_place(**demo_task_kwargs()))
+        self.assertIn("EXPORT/IMPORT is armed", self.gui.text())
+        self.assertEqual(self.backend.robot.motion_log, [])
+        # the trigger path itself still starts the job
+        self.backend.simulate_trigger()
+        self.assertTrue(wait_until(lambda: self.backend.mqtt_workflow.snapshot()["mqtt_flow_state"] == "DONE"))
+
+    def test_unexpected_worker_exception_ends_in_error_and_reset_recovers(self):
+        self.backend.set_app_enabled(True)
+
+        def boom(_request):
+            raise RuntimeError("simulated driver crash")
+
+        self.backend.ros_motion.move_joint_client._handler = boom
+        self.assertTrue(self.backend.run_phase1_pick_place(**demo_task_kwargs()))
+        self.wait_task()
+        snapshot = self.backend._process_snapshot()
+        self.assertEqual(snapshot["process_state"], "ERROR")
+        self.assertIn("simulated driver crash", snapshot["process_error"])
+        self.assertFalse(self.backend.motion_busy)
+        self.assertTrue(self.backend.reset_task())
+        self.assertEqual(self.state(), "IDLE")
+
+    def test_reset_recovers_from_any_stuck_phase_when_idle(self):
+        tracker = self.backend.process_state
+        for path in (["STARTING", "STEP_3_X"], ["STARTING", "ABORT_REQUESTED"]):
+            tracker.reset()
+            for state in path:
+                self.assertTrue(tracker.set(state).applied)
+            self.assertTrue(self.backend.reset_task())
+            self.assertEqual(self.state(), "IDLE")

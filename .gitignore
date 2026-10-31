@@ -40,3 +40,6 @@ kr810_gui/native/kord_joint_stream
 
 # One-off review artefacts
 changes.diff
+
+# Git history transfer artefacts
+*.bundle

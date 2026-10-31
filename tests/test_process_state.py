@@ -109,3 +109,15 @@ class TrackerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ResetTests(unittest.TestCase):
+    def test_reset_bypasses_table_and_clears_clock(self):
+        clock = Clock()
+        tracker = ProcessStateTracker(clock)
+        tracker.set("STARTING")
+        tracker.set("STEP_2_X")
+        self.assertFalse(tracker.set("IDLE").applied)  # table forbids RUNNING -> IDLE
+        self.assertTrue(tracker.reset().applied)
+        self.assertEqual(tracker.state, "IDLE")
+        self.assertEqual(tracker.snapshot()["process_elapsed_sec"], 0.0)
