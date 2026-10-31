@@ -28,3 +28,15 @@ MAX_PHASE1_CARTESIAN_SPEED_MM_S = 100.0
 
 # Safety-critical known working baseline. Do not change without explicit approval.
 HOME_JOINTS_DEG = [0, 0, 0, 90, 0.0, 90, 0]
+
+# Roadmap phase 1 safety gates (added 2026-10-31; pending physical validation).
+# Direct KORD sample age that still counts as live for arrival confirmation.
+# Same window in which KORD has priority over /joint_states in the fusion.
+KORD_ARRIVAL_MAX_AGE_SEC = 0.35
+# Continuous KORD loss after the MoveJoint service answered -> fail the move.
+KORD_LOSS_TIMEOUT_SEC = 2.0
+# Jog dead-man: jog stops when the GUI keep-alive is older than this.
+JOG_DEADMAN_SEC = 0.3
+JOG_KEEPALIVE_MS = 100
+# Automated cycles start only near HOME or the source approach pose (max |dq|).
+START_POSE_TOLERANCE_DEG = 3.0

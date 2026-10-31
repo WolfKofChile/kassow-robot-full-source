@@ -41,9 +41,11 @@ from ..settings.motion import (
     DEFAULT_MOTION_RATE,
     DEFAULT_PHASE1_CARTESIAN_SPEED_MM_S,
     HOME_JOINTS_DEG,
+    JOG_DEADMAN_SEC,
     MAX_PHASE1_CARTESIAN_SPEED_MM_S,
     MOTION_ARRIVAL_TIMEOUT_SEC,
     MOTION_TOLERANCE_DEG,
+    START_POSE_TOLERANCE_DEG,
     STATE_STALE_SEC,
 )
 from ..settings.mqtt import (
@@ -57,7 +59,7 @@ from ..settings.mqtt import (
 from ..settings.ros import SYSTEM_STATE_TOPIC
 from ..settings.runtime import TELEMETRY_DIR, TELEMETRY_ENABLED, TELEMETRY_SAMPLE_HZ
 from ..settings.ui import JOINT_UI_UPDATE_HZ
-from ..tasks.pick_place import PickPlaceTask
+from ..tasks.pick_place import PickPlaceTask, check_start_pose
 from ..telemetry import CycleRecorder, NullRecorder, RecordingGripper, RecordingMotion
 from ..telemetry.analysis import recent_cycles
 from .mqtt_workflow import MqttWorkflow
@@ -131,6 +133,7 @@ class RobotApplication:
 
         self.jog_joint_id = None
         self.jog_velocity = 0.0
+        self._jog_keepalive_monotonic = 0.0
 
         self.kord = kord
         self.ros_motion = ros_motion
@@ -506,6 +509,12 @@ class RobotApplication:
         joint = self.jog_joint_id
         if joint is None:
             return
+        # Dead-man: the GUI refreshes the keep-alive while the button is held.
+        # A missed release, a frozen GUI or a lost focus stops the jog.
+        if time.monotonic() - self._jog_keepalive_monotonic > JOG_DEADMAN_SEC:
+            self.stop_jog()
+            self._gui_log(f"Jog J{joint + 1} stopped: no keep-alive for {JOG_DEADMAN_SEC:.1f} s (dead-man)")
+            return
         jsvel = [0.0] * 7
         jsvel[joint] = float(self.jog_velocity)
         self._publish_jog_velocities(jsvel)
@@ -519,9 +528,17 @@ class RobotApplication:
             return
         if not 0 <= int(joint) < 7:
             return
+        self._jog_keepalive_monotonic = time.monotonic()
         self.jog_joint_id = int(joint)
         self.jog_velocity = float(velocity)
         self._gui_log(f"Jog J{joint + 1}: {velocity}")
+
+    def jog_keepalive(self, joint):
+        """Refresh the jog dead-man while the operator still holds the button."""
+        if self.jog_joint_id is not None and int(joint) == self.jog_joint_id:
+            self._jog_keepalive_monotonic = time.monotonic()
+            return True
+        return False
 
     def stop_jog(self):
         self.jog_joint_id = None
@@ -727,6 +744,30 @@ class RobotApplication:
             return "PREFLIGHT_GRIPPER", "gripper service unavailable"
         return None, None
 
+    def check_start_pose(self, direction="A_TO_B", source_approach=None):
+        """Cycle start gate: ``(ok, message)``.
+
+        The robot must be within START_POSE_TOLERANCE_DEG (max joint error) of
+        HOME or of the source approach pose (A' for A -> B, B' for B -> A).
+        """
+        if not self._joint_state_is_fresh():
+            return False, "no fresh joint feedback; cannot verify the start pose"
+        key = str(direction).strip().upper()
+        approach_name = "B'" if key in {"B_TO_A", "B2A", "REVERSE", "BA"} else "A'"
+        candidates = {"HOME": HOME_JOINTS_DEG}
+        if source_approach is not None and len(list(source_approach)) == 7:
+            candidates[approach_name] = list(source_approach)
+        ok, nearest, error = check_start_pose(
+            self.get_current_joint(), candidates, START_POSE_TOLERANCE_DEG
+        )
+        if ok:
+            return True, f"start pose OK: {error:.2f}° from {nearest}"
+        names = " or ".join(candidates)
+        return False, (
+            f"robot is not at a known start pose: {error:.1f}° from {nearest} "
+            f"(limit {START_POSE_TOLERANCE_DEG:.1f}°). Move to {names} first."
+        )
+
     def run_phase1_pick_place(
         self,
         point_a,
@@ -786,6 +827,10 @@ class RobotApplication:
             self._gui_log(
                 f"Phase 1 rejected: process state is {process_state}; press RESET TASK first"
             )
+            return False
+        ok, detail = self.check_start_pose(direction, route.source_approach.joints_deg)
+        if not ok:
+            self._gui_log(f"Phase 1 rejected: {detail}")
             return False
 
         def worker():
@@ -979,6 +1024,13 @@ class RobotApplication:
             return False
         if self._task_thread_active():
             self._gui_log("MQTT process rejected: robot task is already active")
+            return False
+        source_approach = point_a_prime if process == "export" else point_b_prime
+        ok, detail = self.check_start_pose(
+            "A_TO_B" if process == "export" else "B_TO_A", source_approach
+        )
+        if not ok:
+            self._gui_log(f"MQTT process rejected: {detail}")
             return False
 
         route = self.mqtt_flow_config  # snapshot: the armed job keeps this route

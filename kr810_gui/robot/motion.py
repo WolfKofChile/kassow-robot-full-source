@@ -8,6 +8,8 @@ from ..settings.motion import (
     CARTESIAN_ORIENTATION_TOLERANCE_DEG,
     CARTESIAN_POSITION_TOLERANCE_MM,
     CARTESIAN_STABLE_SAMPLES,
+    KORD_ARRIVAL_MAX_AGE_SEC,
+    KORD_LOSS_TIMEOUT_SEC,
     MAX_CARTESIAN_STEP_MM,
     MAX_PHASE1_CARTESIAN_SPEED_MM_S,
     MOTION_ARRIVAL_TIMEOUT_SEC,
@@ -77,6 +79,13 @@ class MotionController:
     @staticmethod
     def wrapped_angle_error_deg(current, target):
         return abs((float(current) - float(target) + 180.0) % 360.0 - 180.0)
+
+    def _kord_live_for_arrival(self):
+        """Direct KORD is live *now* (strict age), as required for arrival."""
+        try:
+            return bool(self.kord.live(max_age_sec=KORD_ARRIVAL_MAX_AGE_SEC))
+        except TypeError:  # adapters/fakes without the max_age_sec parameter
+            return bool(self.kord.live())
 
     def reached(self, target, tolerance=MOTION_TOLERANCE_DEG):
         current = self.get_joints()
@@ -344,6 +353,8 @@ class MotionController:
             started = self.monotonic()
             service_done = target_arrived = service_wait_notice = abort_notice = False
             target_arrived_at = None
+            kord_lost_since = None
+            kord_loss_notice = False
             stable = 0
             while True:
                 now = self.monotonic()
@@ -357,7 +368,20 @@ class MotionController:
                         return False, "controller rejected MoveJoint"
                     service_done = True
                     self._log(f"{name}: service response after {elapsed:.2f}s; waiting for physical arrival...")
-                if self.joint_state_fresh():
+                # Arrival may only be confirmed while direct KORD is live, so
+                # the ROS /joint_states fallback can never satisfy the gate.
+                kord_live = self._kord_live_for_arrival()
+                if kord_live:
+                    kord_lost_since = None
+                elif kord_lost_since is None:
+                    kord_lost_since = now
+                    if not kord_loss_notice:
+                        kord_loss_notice = True
+                        self._log(
+                            f"{name}: direct KORD feedback lost during MoveJoint; "
+                            "arrival confirmation suspended until KORD is live again"
+                        )
+                if self.joint_state_fresh() and kord_live:
                     if self.reached(request.jsconf):
                         stable += 1
                         if stable >= MOTION_STABLE_SAMPLES and not target_arrived:
@@ -366,8 +390,20 @@ class MotionController:
                             self._log(f"{name}: physical target reached after {elapsed:.2f}s")
                     else:
                         stable = 0
+                else:
+                    stable = 0
                 if service_done and target_arrived:
                     return True, "arrived"
+                if (
+                    service_done
+                    and not target_arrived
+                    and kord_lost_since is not None
+                    and now - kord_lost_since >= KORD_LOSS_TIMEOUT_SEC
+                ):
+                    return False, (
+                        "direct KORD feedback lost during MoveJoint; physical arrival could not be "
+                        "confirmed. Check the robot on the Teach Pendant before RESET TASK."
+                    )
                 if (
                     target_arrived and not service_done and target_arrived_at is not None
                     and now - target_arrived_at >= MOVE_POST_ARRIVAL_RESPONSE_GRACE_SEC

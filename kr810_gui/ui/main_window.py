@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, Signal, Slot
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal, Slot
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..settings.motion import JOG_KEEPALIVE_MS
 from ..config import (
     APP_NAME,
     DEFAULT_CARTESIAN_SPEED_MM_S,
@@ -280,16 +281,25 @@ class RobotGUI(QMainWindow):
             for btn in (minus, plus):
                 btn.setProperty("jog", "true")
                 btn.setAutoRepeat(False)
-            minus.pressed.connect(lambda j=i: self.ros.jog_joint(j, -JOG_SPEED))
-            minus.released.connect(self.ros.stop_jog)
-            plus.pressed.connect(lambda j=i: self.ros.jog_joint(j, JOG_SPEED))
-            plus.released.connect(self.ros.stop_jog)
+            minus.pressed.connect(lambda j=i, b=minus: self._start_jog(j, -JOG_SPEED, b))
+            minus.released.connect(self._stop_jog)
+            plus.pressed.connect(lambda j=i, b=plus: self._start_jog(j, JOG_SPEED, b))
+            plus.released.connect(self._stop_jog)
             grid.addWidget(minus, row, col + 1)
             grid.addWidget(plus, row, col + 2)
         jog.addLayout(grid)
         stop_jog = button("Dừng jog", "ghost", "sm")
-        stop_jog.clicked.connect(self.ros.stop_jog)
+        stop_jog.clicked.connect(self._stop_jog)
         jog.addWidget(stop_jog)
+        jog.addWidget(
+            label("Nhả nút là dừng. Jog cũng tự dừng nếu giao diện không phản hồi.", "Hint", wrap=True)
+        )
+        # Dead-man keep-alive: refreshed only while a jog button is held.
+        self._jog_timer = QTimer(self)
+        self._jog_timer.setInterval(JOG_KEEPALIVE_MS)
+        self._jog_timer.timeout.connect(self._jog_keepalive)
+        self._jog_joint = None
+        self._jog_button = None
         layout.addWidget(jog_card)
 
         # Cartesian step ----------------------------------------------------
@@ -339,6 +349,38 @@ class RobotGUI(QMainWindow):
         )
         layout.addStretch(1)
         return panel
+
+    # ------------------------------------------------------------------
+    # Jog dead-man (keep-alive only while the button is physically held)
+    # ------------------------------------------------------------------
+    def _start_jog(self, joint, velocity, source_button=None):
+        self._jog_joint = int(joint)
+        self._jog_button = source_button
+        self.ros.jog_joint(joint, velocity)
+        self._jog_timer.start()
+
+    def _jog_keepalive(self):
+        # A missed release event must not keep the jog alive: the keep-alive
+        # is only sent while the originating button is still held down.
+        if self._jog_button is not None and not self._jog_button.isDown():
+            self._stop_jog()
+            return
+        keepalive = getattr(self.ros, "jog_keepalive", None)
+        if self._jog_joint is None or not callable(keepalive) or not keepalive(self._jog_joint):
+            self._jog_timer.stop()
+
+    def _stop_jog(self):
+        self._jog_timer.stop()
+        self._jog_joint = None
+        self._jog_button = None
+        self.ros.stop_jog()
+
+    def changeEvent(self, event):
+        # Losing window focus while holding a jog button stops the jog.
+        if event.type() == QEvent.ActivationChange and not self.isActiveWindow():
+            if getattr(self, "_jog_joint", None) is not None:
+                self._stop_jog()
+        super().changeEvent(event)
 
     def _build_log_card(self):
         log_card, layout = card(None, spacing=4, margins=(12, 8, 12, 10))

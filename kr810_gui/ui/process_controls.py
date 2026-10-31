@@ -292,6 +292,22 @@ class ProcessControls:
             QMessageBox.warning(self.gui, "Hình học B / B'", detail_b + "\nDạy lại B' thẳng phía trên B.")
             return
 
+        # Start-pose gate (no motion planning): the first MoveJoint must start
+        # from HOME or the source approach pose. The backend re-checks it.
+        checker = getattr(self.gui.ros, "check_start_pose", None)
+        if callable(checker):
+            ok, detail = checker(
+                "B_TO_A" if reverse else "A_TO_B",
+                point_b_prime if reverse else point_a_prime,
+            )
+            if not ok:
+                QMessageBox.warning(
+                    self.gui,
+                    "Robot chưa ở vị trí xuất phát",
+                    f"{detail}\n\nĐưa robot về HOME (tab Thủ công) rồi chạy lại.",
+                )
+                return
+
         speed = (
             float(self.gui.phase1_speed.value())
             if hasattr(self.gui, "phase1_speed")
