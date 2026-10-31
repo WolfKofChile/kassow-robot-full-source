@@ -36,6 +36,8 @@ SANDBOX_ENV = {
     "KR810_PHASE1_POINTS_PATH": "phase1_points.json",
     "KR810_MQTT_FLOW_CONFIG_PATH": "mqtt_flow.json",
     "KR810_TELEMETRY_DIR": "telemetry",
+    # Explicit opt-in read by OfflineBackend (unit tests leave it unset).
+    "KR810_TELEMETRY_SANDBOX_DIR": "telemetry",
 }
 
 

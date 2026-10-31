@@ -47,6 +47,7 @@ from .teach_controls import CustomMotionDialog
 from .status_panel import build_status_panel, render_joint_positions, render_status
 from .process_controls import ProcessControls
 from .mqtt_panel import MqttPanel
+from .history_panel import HistoryPanel
 from .theme import STYLE_SHEET, button, card, chip, label
 from ..application.remote_commands import RemoteCommandHandler
 
@@ -71,7 +72,7 @@ class RobotGUI(QMainWindow):
     remote_command_signal = Signal(object)
     model_bundle_signal = Signal(object)
 
-    TAB_OPERATION, TAB_MANUAL, TAB_MQTT = range(3)
+    TAB_OPERATION, TAB_MANUAL, TAB_MQTT, TAB_HISTORY = range(4)
 
     def __init__(self, ros):
         super().__init__()
@@ -232,7 +233,14 @@ class RobotGUI(QMainWindow):
         self.mqtt_panel = MqttPanel(self.ros, self)
         self.remote_checkbox = self.mqtt_panel.remote_checkbox
         self.tabs.addTab(_scroll(self.mqtt_panel), "MQTT")
+        self.history_panel = HistoryPanel(self.ros, self)
+        self.tabs.addTab(_scroll(self.history_panel), "Lịch sử")
+        self.tabs.currentChanged.connect(self._on_tab_changed)
         return self.tabs
+
+    def _on_tab_changed(self, index):
+        if index == self.TAB_HISTORY:
+            self.history_panel.refresh()
 
     def _build_manual_tab(self):
         panel = QWidget(self)
@@ -369,6 +377,12 @@ class RobotGUI(QMainWindow):
     @Slot(object)
     def update_status(self, status):
         render_status(self, status)
+        # Refresh the history once when a cycle reaches a terminal phase.
+        phase = status.get("process_phase")
+        if phase != getattr(self, "_last_phase", None):
+            self._last_phase = phase
+            if phase in {"DONE", "ERROR", "ABORTED"} and self.tabs.currentIndex() == self.TAB_HISTORY:
+                QTimer.singleShot(400, self.history_panel.refresh)
 
     def _toggle_enable(self, checked):
         self.ros.set_app_enabled(bool(checked))

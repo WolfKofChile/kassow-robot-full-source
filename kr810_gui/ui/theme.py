@@ -155,6 +155,18 @@ QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
 QScrollBar::handle:vertical {{ background: {BORDER_STRONG}; border-radius: 4px; min-height: 30px; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QMessageBox QLabel {{ font-size: 13px; }}
+
+/* Tables (cycle history) --------------------------------------------------- */
+QTableWidget {{
+    background: {BG}; alternate-background-color: {SURFACE}; border: 1px solid {BORDER};
+    border-radius: 8px; gridline-color: {BORDER}; font-size: 12px;
+    selection-background-color: {SURFACE_3}; selection-color: {TEXT};
+}}
+QHeaderView::section {{
+    background: {SURFACE_2}; color: {TEXT_MUTED}; border: none; border-bottom: 1px solid {BORDER};
+    padding: 5px 6px; font-size: 11px; font-weight: 700;
+}}
+QTableCornerButton::section {{ background: {SURFACE_2}; border: none; }}
 """
 
 

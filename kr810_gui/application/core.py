@@ -55,8 +55,11 @@ from ..settings.mqtt import (
     MQTT_USERNAME,
 )
 from ..settings.ros import SYSTEM_STATE_TOPIC
+from ..settings.runtime import TELEMETRY_DIR, TELEMETRY_ENABLED, TELEMETRY_SAMPLE_HZ
 from ..settings.ui import JOINT_UI_UPDATE_HZ
 from ..tasks.pick_place import PickPlaceTask
+from ..telemetry import CycleRecorder, NullRecorder, RecordingGripper, RecordingMotion
+from ..telemetry.analysis import recent_cycles
 from .mqtt_workflow import MqttWorkflow
 from .process_state import ProcessStateTracker, start_blocked
 from .status_publisher import StatusPublishPolicy
@@ -83,8 +86,17 @@ class RobotApplication:
         gripper_request_factory,
         mqtt_transport,
         mqtt_flow_repository=None,
+        telemetry=None,
     ):
         self.gui = None
+        # Read-only cycle telemetry (see telemetry/recorder.py).
+        if telemetry is None:
+            telemetry = (
+                CycleRecorder(TELEMETRY_DIR, sample_hz=TELEMETRY_SAMPLE_HZ)
+                if TELEMETRY_ENABLED
+                else NullRecorder()
+            )
+        self.telemetry = telemetry
         self.current_joint = [0.0] * 7
         self._state_lock = threading.Lock()
         self._last_state_monotonic = 0.0
@@ -234,6 +246,9 @@ class RobotApplication:
             self._joint_source = "KORD direct"
             if master_speed_pct is not None:
                 self._master_speed_pct = float(master_speed_pct)
+            tcp_pos = list(self._current_tcp_pos)
+            tcp_rot = list(self._current_tcp_rot)
+        self.telemetry.sample(joints, tcp_pos, tcp_rot)
         self._emit_joint_ui_if_due()
         self._emit_status()
 
@@ -741,12 +756,18 @@ class RobotApplication:
         def on_event(event):
             if event.kind == "step_changed":
                 self._set_process_state(event.step, event.message)
+                self.telemetry.event("step", step=event.step, message=event.message)
             elif event.kind == "action_completed":
                 self._gui_log(event.message)
 
         task = PickPlaceTask(
-            self.motion_controller,
-            self.gripper_controller,
+            RecordingMotion(
+                self.motion_controller,
+                self.telemetry,
+                get_joints=self.get_current_joint,
+                get_tcp_pose=self.get_current_tcp_pose,
+            ),
+            RecordingGripper(self.gripper_controller, self.telemetry),
             HOME_JOINTS_DEG,
             aborted=self._task_abort.is_set,
             on_event=on_event,
@@ -768,6 +789,7 @@ class RobotApplication:
             return False
 
         def worker():
+            self._start_cycle_telemetry(route, points)
             self._set_process_state(
                 "STARTING",
                 f"{route.direction_text} preflight: state + KORD + MoveJoint + MoveLinear + gripper",
@@ -777,9 +799,11 @@ class RobotApplication:
                 if self._task_abort.is_set():
                     self._set_process_state("ABORTED", result_step, result_reason)
                     self._gui_log(f"{route.task_name} aborted during {result_step}: {result_reason}")
+                    self.telemetry.end_cycle("aborted", result_step, result_reason)
                 else:
                     self._set_process_state("ERROR", result_step, result_reason)
                     self._task_failed(route.task_name, f"{result_step}: {result_reason}")
+                    self.telemetry.end_cycle("failed", result_step, result_reason)
                 return
 
             self._gui_log(
@@ -807,8 +831,49 @@ class RobotApplication:
             else:
                 self._set_process_state("ERROR", result.step, result.reason)
                 self._task_failed(route.task_name, f"{result.step}: {result.reason}")
+            # Closed after the completion message so its timestamp is in the cycle.
+            self.telemetry.end_cycle(result.status, result.step, result.reason)
 
         return self._start_task_thread(worker, route.task_name)
+
+    def _start_cycle_telemetry(self, route, points):
+        workflow = self.mqtt_workflow.snapshot()
+        mqtt_cycle = workflow["mqtt_flow_active"] and workflow["mqtt_flow_state"] == "ROBOT_TASK"
+        self.telemetry.start_cycle(
+            backend=self.backend_name,
+            direction="A_TO_B" if route.source.name == "A" else "B_TO_A",
+            task=route.task_name,
+            mode="mqtt" if mqtt_cycle else "manual",
+            process=workflow["mqtt_flow_process"] if mqtt_cycle else "",
+            job_id=workflow["mqtt_flow_job_id"] if mqtt_cycle else "",
+            mqtt_timestamps=self.mqtt_workflow.timestamps() if mqtt_cycle else {},
+            mqtt_route=self.mqtt_flow_config.to_dict(),
+            joint_speed=route.joint_speed_deg_s,
+            linear_speed=route.linear_speed_mm_s,
+            home=list(HOME_JOINTS_DEG),
+            points=points,
+            start_joints=self.get_current_joint(),
+            master_speed_pct=self._get_master_speed(),
+        )
+
+    # ------------------------------------------------------------------
+    # Telemetry (read-only)
+    # ------------------------------------------------------------------
+    def telemetry_directory(self):
+        return getattr(self.telemetry, "directory", None)
+
+    def cycle_history(self, limit=50):
+        directory = self.telemetry_directory()
+        if not directory:
+            return []
+        flush = getattr(self.telemetry, "flush", None)
+        if callable(flush):
+            flush(timeout=1.0)
+        try:
+            return recent_cycles(directory, limit=limit)
+        except Exception as exc:
+            self._gui_log(f"Telemetry history unavailable: {exc}")
+            return []
 
     def run_phase1_reverse_pick_place(
         self,
@@ -1013,6 +1078,13 @@ class RobotApplication:
         # Robot physically completed -> publish the configured completion.
         ok = self._mqtt_publish_topic(route.done_topic, route.done_payload, retain=False)
         self.mqtt_workflow.on_done_published(ok)
+        self.telemetry.event(
+            "mqtt",
+            event="done_published" if ok else "done_publish_failed",
+            topic=route.done_topic,
+            payload=route.done_payload,
+            job_id=decision.job_id,
+        )
         if ok:
             self._gui_log(
                 f"✓ MQTT {process.upper()} complete: {route.done_topic} -> {route.done_payload}"
@@ -1186,5 +1258,9 @@ class RobotApplication:
             if self.mqtt_transport is not None:
                 self.mqtt_transport.stop()
                 self.mqtt = None
+        except Exception:
+            pass
+        try:
+            self.telemetry.close()
         except Exception:
             pass

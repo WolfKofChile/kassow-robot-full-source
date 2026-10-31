@@ -16,3 +16,15 @@ MQTT_FLOW_CONFIG_PATH = Path(
         str(Path.home() / ".config" / "kr810_control" / "mqtt_flow.json"),
     )
 ).expanduser()
+
+
+# Cycle telemetry (JSONL, one file per cycle). Measurement data for evaluation,
+# not configuration; written outside the repository.
+TELEMETRY_DIR = Path(
+    os.getenv(
+        "KR810_TELEMETRY_DIR",
+        str(Path.home() / ".local" / "share" / "kr810_control" / "telemetry"),
+    )
+).expanduser()
+TELEMETRY_ENABLED = os.getenv("KR810_TELEMETRY_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
+TELEMETRY_SAMPLE_HZ = float(os.getenv("KR810_TELEMETRY_SAMPLE_HZ", "20"))

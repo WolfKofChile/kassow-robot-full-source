@@ -15,6 +15,7 @@ Safety properties:
   ``~/.config/kr810_control`` files are never read or written.
 """
 
+import os
 import threading
 import time
 from types import SimpleNamespace
@@ -22,6 +23,7 @@ from types import SimpleNamespace
 from .sandbox import DEMO_POINTS, configure_sandbox, demo_task_kwargs  # noqa: F401
 from ..application.core import RobotApplication
 from ..settings.motion import HOME_JOINTS_DEG
+from ..telemetry import CycleRecorder, NullRecorder
 from .robot_sim import (
     LoopbackBroker,
     SimulatedCell,
@@ -43,6 +45,7 @@ class OfflineBackend(RobotApplication):
         joint_noise_deg=0.005,
         tcp_noise_mm=0.02,
         mqtt_flow_repository=None,
+        telemetry_dir=None,
         seed=None,
     ):
         self.broker = LoopbackBroker()
@@ -61,6 +64,7 @@ class OfflineBackend(RobotApplication):
             gripper_request_factory=SimpleNamespace,
             mqtt_transport=self.broker.client("kr810_app"),
             mqtt_flow_repository=mqtt_flow_repository,
+            telemetry=self._offline_telemetry(telemetry_dir),
         )
         self.time_scale = max(0.01, float(time_scale))
         if self.time_scale != 1.0:
@@ -84,6 +88,15 @@ class OfflineBackend(RobotApplication):
         )
         self.cell.start()
         self._register_pose_dict(DEMO_POINTS)
+
+    @staticmethod
+    def _offline_telemetry(telemetry_dir):
+        # Offline cycles are recorded only into an explicit or sandboxed
+        # directory, never into the real measurement directory by accident.
+        directory = telemetry_dir or os.environ.get("KR810_TELEMETRY_SANDBOX_DIR")
+        if not directory:
+            return NullRecorder()
+        return CycleRecorder(directory)
 
     # ------------------------------------------------------------------
     def _jog_loop(self):

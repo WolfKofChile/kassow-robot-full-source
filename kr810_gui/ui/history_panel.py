@@ -1,0 +1,139 @@
+"""History tab: recent cycles recorded by the telemetry recorder.
+
+Read-only presentation. Data comes from ``ros.cycle_history(limit)``; this
+module never parses telemetry files itself and never commands the robot.
+"""
+
+import time
+
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QGridLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .theme import STATE_COLORS, button, card, label
+
+STATUS_TEXT = {
+    "completed": ("Hoàn tất", "ok"),
+    "failed": ("Lỗi", "bad"),
+    "aborted": ("Đã dừng", "warn"),
+    "incomplete": ("Đang chạy", "busy"),
+}
+DIRECTION_TEXT = {"A_TO_B": "A → B", "B_TO_A": "B → A"}
+MODE_TEXT = {"manual": "Chạy ngay", "mqtt": "MQTT"}
+COLUMNS = ("Lúc", "Chiều", "Chế độ", "Kết quả", "Thời gian (s)", "Bước lỗi")
+
+
+def summarize_rows(rows):
+    """Small pure helper used by the header numbers (tested without Qt)."""
+    finished = [r for r in rows if r.get("status") != "incomplete"]
+    completed = [r for r in finished if r.get("status") == "completed"]
+    durations = [float(r["duration_s"]) for r in completed if r.get("duration_s") is not None]
+    return {
+        "count": len(finished),
+        "success_pct": (100.0 * len(completed) / len(finished)) if finished else None,
+        "mean_cycle_s": (sum(durations) / len(durations)) if durations else None,
+    }
+
+
+class HistoryPanel(QWidget):
+    LIMIT = 50
+
+    def __init__(self, ros, parent=None):
+        super().__init__(parent)
+        self.ros = ros
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+
+        summary_card, summary = card("Tổng quan (50 chu trình gần nhất)")
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        self.count_value = label("—", "BigValue")
+        self.success_value = label("—", "BigValue")
+        self.mean_value = label("—", "BigValue")
+        for column, (title, value) in enumerate(
+            (("Chu trình", self.count_value), ("Thành công", self.success_value), ("TB chu trình", self.mean_value))
+        ):
+            grid.addWidget(label(title, "Muted"), 0, column)
+            grid.addWidget(value, 1, column)
+        summary.addLayout(grid)
+        layout.addWidget(summary_card)
+
+        table_card, table_layout = card("Lịch sử chu trình")
+        top = QHBoxLayout()
+        self.refresh_button = button("Làm mới", "ghost", "sm")
+        self.refresh_button.clicked.connect(self.refresh)
+        top.addStretch(1)
+        top.addWidget(self.refresh_button)
+        table_layout.addLayout(top)
+
+        self.table = QTableWidget(0, len(COLUMNS))
+        self.table.setHorizontalHeaderLabels(COLUMNS)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setAlternatingRowColors(True)
+        self.table.setWordWrap(False)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeToContents)
+        header.setStretchLastSection(True)
+        self.table.setMinimumHeight(260)
+        table_layout.addWidget(self.table)
+
+        directory = getattr(self.ros, "telemetry_directory", lambda: None)()
+        self.path_label = label(
+            f"Dữ liệu đo: {directory}" if directory else "Telemetry đang tắt (KR810_TELEMETRY_ENABLED=0).",
+            "Hint",
+            wrap=True,
+        )
+        table_layout.addWidget(self.path_label)
+        table_layout.addWidget(
+            label(
+                "Phân tích đầy đủ (ISO 9283, độ trễ, CSV): scripts/analyze_telemetry.py",
+                "Hint",
+                wrap=True,
+            )
+        )
+        layout.addWidget(table_card)
+        layout.addStretch(1)
+
+    # ------------------------------------------------------------------
+    def refresh(self):
+        getter = getattr(self.ros, "cycle_history", None)
+        rows = getter(self.LIMIT) if callable(getter) else []
+        numbers = summarize_rows(rows)
+        self.count_value.setText(str(numbers["count"]))
+        self.success_value.setText(
+            "—" if numbers["success_pct"] is None else f"{numbers['success_pct']:.0f} %"
+        )
+        self.mean_value.setText("—" if numbers["mean_cycle_s"] is None else f"{numbers['mean_cycle_s']:.1f} s")
+
+        self.table.setRowCount(len(rows))
+        for index, row in enumerate(rows):
+            started = row.get("start_time")
+            when = time.strftime("%d/%m %H:%M:%S", time.localtime(started)) if started else "—"
+            status_text, state = STATUS_TEXT.get(row.get("status"), (str(row.get("status")), "idle"))
+            duration = row.get("duration_s")
+            values = (
+                when,
+                DIRECTION_TEXT.get(row.get("direction"), row.get("direction", "")),
+                MODE_TEXT.get(row.get("mode"), row.get("mode", "")),
+                status_text,
+                "—" if duration is None else f"{float(duration):.1f}",
+                row.get("failed_step", "") or "",
+            )
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(str(value))
+                if column == 3:
+                    item.setForeground(QColor(STATE_COLORS[state][0]))
+                if column == 5 and row.get("reason"):
+                    item.setToolTip(str(row.get("reason")))
+                self.table.setItem(index, column, item)
