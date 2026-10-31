@@ -2,7 +2,7 @@
 
 ## Configuration and ownership
 
-Broker host, port, credentials, QoS, topic defaults, and timeouts are defined in `kr810_gui/settings/mqtt.py` and may be overridden through `.env.local` or the process environment. Paho networking is isolated in `mqtt/transport.py`. Payload vocabulary and helpers are in `mqtt/protocol.py`. `RosNode` owns the current workflow state machine.
+Broker host, port, credentials, QoS, topic defaults, and timeouts are defined in `kr810_gui/settings/mqtt.py` and may be overridden through `.env.local` or the process environment. Paho networking is isolated in `mqtt/transport.py`. Payload vocabulary and helpers are in `mqtt/protocol.py`. The workflow state machine is `application/mqtt_workflow.py`; side effects are performed by `application/core.py`.
 
 ## Lab-standard flow: trigger / completion (default MASTER / CONVOFF / CONVON)
 
@@ -11,7 +11,7 @@ both the trigger and the completion message are **operator-selectable** in the
 GUI (tab *MQTT* → *Luồng tín hiệu*). The route is validated by
 `mqtt/flow_config.py`, persisted by `runtime/mqtt_flow_config.py` to
 `~/.config/kr810_control/mqtt_flow.json` (`KR810_MQTT_FLOW_CONFIG_PATH`) and
-applied by `RosNode.set_mqtt_flow_config`, which resubscribes the trigger topic
+applied by `RobotApplication.set_mqtt_flow_config`, which resubscribes the trigger topic
 immediately. A missing or invalid file falls back to the defaults below.
 
 Route rules (rejected otherwise):
@@ -37,7 +37,7 @@ operator presses EXPORT (or IMPORT) and confirms   -> state WAIT_CONVOFF
   -> failure / abort: no CONVON is published        -> state ERROR / ABORTED
 ```
 
-Rules enforced by `RosNode`:
+Rules enforced by the application core (`application/core.py`):
 
 - The trigger is only consumed while an EXPORT/IMPORT is armed and in `WAIT_CONVOFF`; otherwise it is ignored and logged.
 - A retained trigger is rejected, so a stale broker value can never start motion after reconnect.
@@ -45,6 +45,9 @@ Rules enforced by `RosNode`:
 - APP ENABLE must still be on when the trigger arrives; preflight (SystemState, direct KORD, MoveJoint, MoveLinear, gripper services) runs before any motion.
 - If no trigger arrives within `KR810_MQTT_CONVOFF_TIMEOUT_SEC` (default 120 s) the armed process fails.
 - The completion message is published (non-retained) only after the robot task completed with physical arrival feedback. A fault or abort never publishes it.
+- ABORT while the job is only waiting for its trigger ends the process in `ABORTED` (RESET required). RESET while waiting cancels the armed job, so a later trigger cannot start it.
+- Arming EXPORT/IMPORT and starting the cycle both require the robot to be near HOME or the source approach pose (start-pose gate).
+- Decisions are made by the explicit state machine `application/mqtt_workflow.py` (`IDLE → WAIT_CONVOFF → ROBOT_TASK → DONE | ERROR | ABORTED`).
 
 Known limitations of this flow (accepted for the lab):
 
@@ -56,7 +59,7 @@ Known limitations of this flow (accepted for the lab):
 | Purpose | Topic |
 |---|---|
 | Legacy/manual commands (input) | `warehouse/robot/command` (`KR810_MQTT_PREFIX`) |
-| Application status (retained) | `warehouse/robot/status` |
+| Application status (retained; on change + 1 Hz heartbeat) | `warehouse/robot/status` |
 | Task completed / fault | `warehouse/robot/completed`, `warehouse/robot/fault` |
 
 Manual commands other than `status` and `abort` require the GUI "remote commands" checkbox.

@@ -34,6 +34,7 @@ setup(
         "console_scripts": [
             "kr810_gui = kr810_gui.main:main",
             "kr810_peripheral_sim = kr810_gui.simulation.cli:main",
+            "kr810_offline = kr810_gui.offline.__main__:main",
         ],
     },
 )

@@ -62,3 +62,10 @@ A ROS motion service response is not physical arrival. MoveJoint completion requ
 The task stops at the first failed or aborted step and reports that exact step. It does not retry, continue later steps, or introduce automatic recovery/HOME motion after failure. Software ABORT is not an emergency stop and does not claim to cancel motion already accepted by the robot controller.
 
 The gripper continues using digital output 1 for Grip and output 2 for Release with the existing pulse, settle, timeout, and error behavior. Command completion alone does not prove a product was physically gripped.
+
+## Start-pose gate (roadmap phase 1, pending physical validation)
+
+Because MoveJoint is not motion planning, an automated cycle only starts when the
+robot is within `START_POSE_TOLERANCE_DEG` (3.0°, max joint error) of HOME or of the
+source approach pose (A' for A → B, B' for B → A). Otherwise the start (or MQTT
+arming) is refused and the operator must bring the robot to HOME first.

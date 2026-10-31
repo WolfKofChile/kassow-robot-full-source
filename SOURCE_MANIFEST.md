@@ -1,5 +1,11 @@
 # KR810 full source manifest
 
+> 2026-10-31: this exported copy now carries a Git history (`main` = baseline of
+> this copy, `feature/roadmap-phases` = roadmap phases 0-4). See
+> `docs/ROADMAP.md` §8. The original repository referenced below
+> (`/home/kha/Projects/kr810_control`) was not modified; apply the phase patches
+> there with `git am` if desired.
+
 ## Source identity
 
 - Project root: `/home/kha/Projects/kr810_control`

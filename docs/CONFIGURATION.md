@@ -54,8 +54,25 @@ These select the direct realtime endpoint; they do not weaken the direct-KORD au
 | Variable | Default |
 |---|---|
 | `KR810_PHASE1_POINTS_PATH` | `~/.config/kr810_control/phase1_points.json` |
-
 | `KR810_MQTT_FLOW_CONFIG_PATH` | `~/.config/kr810_control/mqtt_flow.json` |
+
+## Telemetry (measurement data, read-only recording)
+
+| Variable | Default |
+|---|---|
+| `KR810_TELEMETRY_DIR` | `~/.local/share/kr810_control/telemetry` |
+| `KR810_TELEMETRY_ENABLED` | `1` (`0`/`false`/`off` disables recording) |
+| `KR810_TELEMETRY_SAMPLE_HZ` | `20` (realtime joint/TCP samples during a cycle) |
+
+One JSONL file per cycle under `<dir>/<YYYY-MM-DD>/`. Recording never changes control behaviour.
+
+## Offline backend
+
+| Variable | Default |
+|---|---|
+| `KR810_OFFLINE_DIR` | `~/.local/share/kr810_control/offline` (sandbox for `python3 -m kr810_gui.offline`) |
+
+The sandbox sets `KR810_PHASE1_POINTS_PATH`, `KR810_MQTT_FLOW_CONFIG_PATH`, `KR810_TELEMETRY_DIR` and `KR810_TELEMETRY_SANDBOX_DIR` inside that directory and seeds demo taught points. The real `~/.config/kr810_control` files are never touched.
 
 The taught-point file is safety-critical machine data. Repository work and unit tests must not inspect, migrate, normalize, or write the real file. Tests construct repositories with temporary paths.
 
@@ -70,3 +87,13 @@ The taught-point file is safety-critical machine data. Repository work and unit 
 The project-local portable model is preferred when present. If a development fallback must be prepared, it is written under `$XDG_CACHE_HOME/kr810_control/visualization/` and never into a ROS install tree.
 
 Motion limits, HOME, gripper outputs/timing, ROS interface names, and UI render rates are source-controlled safety/behavior defaults under `settings/`; they are not machine override variables in the current architecture.
+
+Safety-gate constants added in roadmap phase 1 (`settings/motion.py`, pending physical validation):
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `KORD_ARRIVAL_MAX_AGE_SEC` | 0.35 | max KORD sample age that counts as live for MoveJoint arrival |
+| `KORD_LOSS_TIMEOUT_SEC` | 2.0 | continuous KORD loss after the service answered -> move fails |
+| `JOG_DEADMAN_SEC` | 0.3 | jog stops without a GUI keep-alive for this long |
+| `JOG_KEEPALIVE_MS` | 100 | GUI keep-alive period while a jog button is held |
+| `START_POSE_TOLERANCE_DEG` | 3.0 | max joint error to HOME or the source approach for a cycle start |

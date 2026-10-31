@@ -24,6 +24,13 @@ This repository controls real hardware.
 - APP ENABLE is only a software command gate.
 - Preserve Teach Pendant and hardware safety behavior.
 - Ask for explicit approval before any physical-motion test.
+- Never weaken the phase-1 gates: continuous direct-KORD arrival gate, jog
+  dead-man, start-pose gate (constants in settings/motion.py).
+- Telemetry and visualization are observers only; they must never change
+  control flow.
+- Prove behaviour changes on the offline backend (python3 -m kr810_gui.offline,
+  tests/test_offline_backend.py) before proposing a physical test, and never
+  present offline results as robot measurements.
 
 ## Current motion policy
 
@@ -148,6 +155,10 @@ Before editing:
 6. Run static/syntax checks.
 7. Show git diff.
 8. Do not run physical robot commands.
+
+Application decisions live in kr810_gui/application/ (RobotApplication,
+explicit process and MQTT state machines); ros_node.py is only the ROS binding.
+Physical test procedures are in docs/EXPERIMENT_PLAN.md.
 
 Read the existing contract tests before changing architecture or compatibility
 surfaces. Final subsystem boundaries are documented in `docs/ARCHITECTURE.md`:

@@ -1,6 +1,6 @@
 # KR810 Control — Đánh giá kiến trúc & Lộ trình phát triển
 
-> Ngày lập: 2026-10-31 · Trạng thái: **chờ phê duyệt**
+> Ngày lập: 2026-10-31 · Trạng thái: **giai đoạn 0–4 đã triển khai phần mềm (nhánh `feature/roadmap-phases`); giai đoạn 1 chờ kiểm chứng vật lý**
 > Cơ sở: đọc source code + chạy bộ test offline (118 test, OK trên máy lab).
 > **Chưa có nội dung nào trong tài liệu này được kiểm chứng trên robot thật.**
 > Quy tắc trong `AGENTS.md` và `docs/APP_OVERVIEW.md` luôn được ưu tiên.
@@ -106,4 +106,16 @@ Giai đoạn 2 và 3 không chạm vào điều khiển nên an toàn để làm
 
 | Ngày | Giai đoạn | Quyết định | Ghi chú |
 |---|---|---|---|
-| | | | |
+| 2026-10-31 | 0, 2, 3, 1, 4 | Chủ project duyệt "thực hiện các đề xuất theo thứ tự đã nêu" | Giai đoạn 1 chỉ triển khai phần mềm + test offline; dùng sản xuất sau khi T1–T5 đạt |
+
+## 8. Tình trạng triển khai
+
+| Giai đoạn | Commit | Nội dung đã làm | Kiểm chứng |
+|---|---|---|---|
+| 0 | `Phase 0` | `.gitignore`, pin thư viện, `check_project.sh`, lịch sử Git (bundle + patch) | Offline |
+| 2 | `Phase 2` | `RobotApplication` (lõi không phụ thuộc ROS), `RosNode` mỏng, FSM quy trình + FSM MQTT, chính sách status, backend offline + cell giả lập; sửa 4 lỗi hành vi (abort khi chờ, reset khi chờ, đồng hồ chu trình, abort "dính") | Offline, end-to-end trên cell giả lập |
+| 3 | `Phase 3` | Telemetry JSONL, phân tích ISO 9283 / thời gian chu trình / độ trễ / độ tin cậy, CLI, tab Lịch sử | Offline (dữ liệu giả lập) |
+| 1 | `Phase 1` | Gate KORD liên tục, deadman jog (keep-alive + `isDown` + mất focus), gate tư thế xuất phát | Offline — **chờ T1–T5 trên robot** |
+| 4 | `Phase 4` | `EXPERIMENT_PLAN.md`, cập nhật APP_OVERVIEW / ARCHITECTURE / CONFIGURATION / MQTT_PROTOCOL / README / AGENTS | — |
+
+Còn mở: phản hồi gripper 3FG25, auth/ACL broker (giai đoạn 5, tùy chọn); chuỗi JSON interlock cũ vẫn giữ nhưng không dùng.
