@@ -1,0 +1,6 @@
+SYSTEM_STATE_TOPIC = "/kr/system/state"
+JOINT_STATE_TOPIC = "/joint_states"
+JOG_TOPIC = "/kr/motion/jog_joint"
+MOVE_JOINT_SERVICE = "/kr/motion/move_joint"
+MOVE_LINEAR_SERVICE = "/kr/motion/move_linear"
+DIGITAL_OUTPUT_SERVICE = "/kr/iob/set_digital_output"

@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# Runtime logs
+logs/
+*.log
+
+# Temporary files
+*.tmp
+*.bak
+
+# Local MQTT / machine configuration
+.env
+.env.local
+firmware/**/secrets.h
+
+# Runtime robot data
+data/runtime/
+
+# Generated model/cache
+.cache/
+
+# KR810 local runtime configuration
+.env
+.env.local
+
+# Robot taught points - machine/cell specific
+data/phase1_points.json
+
+# Generated portable robot model
+models/kr810/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Runtime/log/temp
+logs/
+*.log
+*.tmp
+*.bak
+.cache/
+
+# IDE
+.vscode/
+.idea/

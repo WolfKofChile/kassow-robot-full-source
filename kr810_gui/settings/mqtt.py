@@ -1,0 +1,44 @@
+import os
+
+
+MQTT_HOST = os.getenv("KR810_MQTT_HOST", "localhost")
+MQTT_PORT = int(os.getenv("KR810_MQTT_PORT", "1883"))
+MQTT_USERNAME = os.getenv("KR810_MQTT_USERNAME", "")
+MQTT_PASSWORD = os.getenv("KR810_MQTT_PASSWORD", "")
+MQTT_PREFIX = os.getenv("KR810_MQTT_PREFIX", "warehouse/robot")
+MQTT_EXPORT_TOPIC = os.getenv("KR810_MQTT_EXPORT_TOPIC", "kr810/process/export")
+MQTT_IMPORT_TOPIC = os.getenv("KR810_MQTT_IMPORT_TOPIC", "kr810/process/import")
+MQTT_SENSOR_TOPIC = os.getenv("KR810_MQTT_SENSOR_TOPIC", "esp32/sensor/status")
+MQTT_CONVEYOR_TOPIC = os.getenv("KR810_MQTT_CONVEYOR_TOPIC", "plc/conveyor/status")
+MQTT_ROBOT_STATUS_TOPIC = os.getenv("KR810_MQTT_ROBOT_STATUS_TOPIC", "kr810/robot/status")
+MQTT_QOS = int(os.getenv("KR810_MQTT_QOS", "1"))
+MQTT_READY_TIMEOUT_SEC = float(os.getenv("KR810_MQTT_READY_TIMEOUT_SEC", "15"))
+MQTT_ITEM_TIMEOUT_SEC = float(os.getenv("KR810_MQTT_ITEM_TIMEOUT_SEC", "120"))
+MQTT_CONVEYOR_TIMEOUT_SEC = float(os.getenv("KR810_MQTT_CONVEYOR_TIMEOUT_SEC", "15"))
+MQTT_INTERLOCK_MAX_AGE_SEC = float(os.getenv("KR810_MQTT_INTERLOCK_MAX_AGE_SEC", "30"))
+MQTT_MASTER_TOPIC = os.getenv("KR810_MQTT_MASTER_TOPIC", "MASTER")
+
+MQTT_CONVOFF_PAYLOAD = "CONVOFF"
+MQTT_CONVON_PAYLOAD = "CONVON"
+
+MQTT_CONVOFF_TIMEOUT_SEC = float(
+    os.getenv("KR810_MQTT_CONVOFF_TIMEOUT_SEC", "120")
+)
+MQTT_INTERLOCK_FUTURE_TOLERANCE_SEC = float(
+    os.getenv("KR810_MQTT_INTERLOCK_FUTURE_TOLERANCE_SEC", "5")
+)
+
+EVENT_EXPORT_START = "export_start"
+EVENT_IMPORT_START = "import_start"
+EVENT_EXPORT_READY = "export_ready"
+EVENT_IMPORT_READY = "import_ready"
+EVENT_ITEM_AT_STATION = "item_at_station"
+EVENT_CONVEYOR_STOPPED = "conveyor_stopped"
+EVENT_ROBOT_DONE = "robot_done"
+EVENT_EXPORT_DONE = "export_done"
+EVENT_IMPORT_DONE = "import_done"
+EVENT_EXPORT_FAULT = "export_fault"
+EVENT_IMPORT_FAULT = "import_fault"
+EVENT_EXPORT_ABORTED = "export_aborted"
+EVENT_IMPORT_ABORTED = "import_aborted"
+MQTT_APP_SOURCE = "kr810_app"

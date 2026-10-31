@@ -1,0 +1,5 @@
+import os
+
+
+ROBOT_DESCRIPTION_PATH = os.getenv("KR810_ROBOT_DESCRIPTION", "")
+MODEL_PATH = os.getenv("KR810_MODEL_PATH", "")
