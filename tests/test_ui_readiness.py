@@ -106,6 +106,13 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(state, "busy")
         self.assertNotIn("Có thể bắt đầu", text)
 
+    def test_running_task_takes_precedence_over_start_pose_failure(self):
+        checks = evaluate_readiness(
+            ready_status(process_state="STEP_2_DESCEND_A"), ALL_POINTS, GOOD_GEOMETRY,
+            (False, "robot is not at a known start pose"), "robot",
+        )
+        self.assertEqual(summarize(checks)[0], "busy")
+
     def test_empty_status_does_not_crash_and_claims_nothing(self):
         checks = evaluate_readiness({}, {}, {}, None, "robot")
         self.assertTrue(all(c.state in {"pending", "bad"} for c in checks))

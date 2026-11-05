@@ -8,6 +8,7 @@ guarded) so panels can be built independently.
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 
+from .connection import connection_chips
 from .progress import describe_process_error
 from .progress_panel import ProgressPanel
 from .theme import card, divider, label, set_state
@@ -138,18 +139,10 @@ def render_joint_positions(owner, positions):
 
 
 def _render_header(owner, status):
-    if hasattr(owner, "chip_robot"):
-        connected = bool(status.get("robot_connected"))
-        owner.chip_robot.setText("Robot  ●  Kết nối" if connected else "Robot  ●  Mất kết nối")
-        set_state(owner.chip_robot, "ok" if connected else "bad")
-    if hasattr(owner, "chip_kord"):
-        live = bool(status.get("kord_live"))
-        owner.chip_kord.setText("KORD  ●  Live" if live else "KORD  ●  Chưa có")
-        set_state(owner.chip_kord, "ok" if live else "warn")
-    if hasattr(owner, "chip_mqtt"):
-        mqtt = bool(status.get("mqtt_connected"))
-        owner.chip_mqtt.setText("MQTT  ●  Kết nối" if mqtt else "MQTT  ●  Mất kết nối")
-        set_state(owner.chip_mqtt, "ok" if mqtt else "bad")
+    for key, (text, state, tooltip) in connection_chips(status).items():
+        widget = getattr(owner, f"chip_{key}", None)
+        if widget is not None:
+            widget.set_value(text, state, tooltip)
     if hasattr(owner, "enable_toggle"):
         enabled = bool(status.get("app_enabled"))
         if owner.enable_toggle.isChecked() != enabled:

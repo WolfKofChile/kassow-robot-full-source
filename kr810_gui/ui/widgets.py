@@ -6,9 +6,9 @@ so they render identically regardless of the installed fonts.
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QWidget
 
-from .theme import BORDER_STRONG, STATE_COLORS, TEXT_FAINT
+from .theme import BORDER_STRONG, STATE_COLORS, TEXT_FAINT, repolish
 
 MARK_STATES = ("ok", "warn", "bad", "busy", "idle", "pending")
 
@@ -102,3 +102,34 @@ class ElidedLabel(QLabel):
         width = max(0, self.width())
         metrics = QFontMetrics(self.font())
         super().setText(metrics.elidedText(self._full, Qt.ElideRight, width) if width else self._full)
+
+
+class StatusChip(QFrame):
+    """Capsule with a painted lamp, a fixed title and a value: ``[o] ROS 2  Live``."""
+
+    def __init__(self, title, parent=None):
+        super().__init__(parent)
+        self.setObjectName("StatusChip")
+        self._title = str(title)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(9, 4, 11, 4)
+        layout.setSpacing(6)
+        self.mark = StatusMark("idle", 12, self)
+        self._label = QLabel(self)
+        self._label.setObjectName("StatusChipText")
+        layout.addWidget(self.mark)
+        layout.addWidget(self._label)
+        self.set_value("—", "idle")
+
+    def text(self):
+        return self._label.text()
+
+    def set_value(self, value, state, tooltip=""):
+        self._label.setText(f"{self._title}  {value}")
+        self.setToolTip(tooltip)
+        self.mark.set_state(state)
+        if self.property("state") != state:
+            self.setProperty("state", state)
+            self._label.setProperty("state", state)
+            repolish(self)
+            repolish(self._label)

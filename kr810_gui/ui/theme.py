@@ -57,6 +57,10 @@ def _state_rules(selector):
     return "\n".join(rules)
 
 
+def _text_rules(selector):
+    return "\n".join(f'{selector}[state="{state}"]{{color:{fg};}}' for state, (fg, _bg, _b) in STATE_COLORS.items())
+
+
 STYLE_SHEET = f"""
 * {{ font-family: {FONT_STACK}; font-size: 13px; color: {TEXT}; }}
 QMainWindow, QDialog {{ background: {BG}; }}
@@ -100,6 +104,10 @@ QFrame#Divider {{ background: {BORDER}; max-height: 1px; min-height: 1px; border
 QLabel#Chip {{ border-radius: 12px; padding: 4px 11px; font-size: 12px; font-weight: 700; }}
 QLabel#Pill {{ border-radius: 8px; padding: 10px 12px; font-size: 16px; font-weight: 800; }}
 QLabel#Badge {{ border-radius: 7px; padding: 6px 4px; font-size: 12px; font-weight: 700; }}
+QFrame#StatusChip {{ border-radius: 12px; }}
+QLabel#StatusChipText {{ font-size: 12px; font-weight: 700; background: transparent; border: none; }}
+{_state_rules("QFrame#StatusChip")}
+{_text_rules("QLabel#StatusChipText")}
 {_state_rules("QLabel#Chip")}
 {_state_rules("QLabel#Pill")}
 {_state_rules("QLabel#Badge")}

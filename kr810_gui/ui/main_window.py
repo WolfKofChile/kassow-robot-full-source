@@ -49,6 +49,7 @@ from .status_panel import build_status_panel, render_joint_positions, render_sta
 from .process_controls import ProcessControls
 from .mqtt_panel import MqttPanel
 from .history_panel import HistoryPanel
+from .widgets import StatusChip
 from .theme import STYLE_SHEET, button, card, chip, install_vietnamese_dialog_buttons, label
 from ..application.remote_commands import RemoteCommandHandler
 
@@ -162,11 +163,11 @@ class RobotGUI(QMainWindow):
         row.addLayout(titles)
         row.addSpacing(18)
 
-        self.chip_robot = chip("Robot  ●  —", "idle")
-        self.chip_kord = chip("KORD  ●  —", "idle")
-        self.chip_mqtt = chip("MQTT  ●  —", "idle")
-        self.chip_kord.setToolTip("Phản hồi khớp trực tiếp từ robot (bắt buộc cho MoveJoint tự động)")
-        for widget in (self.chip_robot, self.chip_kord, self.chip_mqtt):
+        self.chip_ros = StatusChip("ROS 2")
+        self.chip_kord = StatusChip("KORD")
+        self.chip_mqtt = StatusChip("MQTT")
+        self.chip_tp = StatusChip("TP")
+        for widget in (self.chip_ros, self.chip_kord, self.chip_mqtt, self.chip_tp):
             row.addWidget(widget)
         if str(getattr(self.ros, "backend_name", "")).upper().startswith("OFFLINE"):
             self.chip_offline = chip("GIẢ LẬP OFFLINE", "warn")
@@ -187,14 +188,20 @@ class RobotGUI(QMainWindow):
         self.enable_toggle.toggled.connect(self._toggle_enable)
         row.addWidget(self.enable_toggle)
 
-        self.abort_button = button("■  DỪNG TÁC VỤ", "warning", "lg")
-        self.abort_button.setMinimumWidth(160)
+        abort_column = QVBoxLayout()
+        abort_column.setSpacing(2)
+        self.abort_button = button("DỪNG TÁC VỤ", "warning", "lg")
+        self.abort_button.setMinimumWidth(170)
         self.abort_button.setToolTip(
             "Chặn mọi bước tiếp theo của tác vụ và dừng jog.\n"
             "KHÔNG phải dừng khẩn cấp — dùng nút E-STOP của robot khi nguy hiểm."
         )
         self.abort_button.clicked.connect(self.ros.request_abort)
-        row.addWidget(self.abort_button)
+        abort_column.addWidget(self.abort_button)
+        abort_caption = label("Không phải E-STOP", "Caption")
+        abort_caption.setAlignment(Qt.AlignCenter)
+        abort_column.addWidget(abort_caption)
+        row.addLayout(abort_column)
         layout.addLayout(row)
         return header
 

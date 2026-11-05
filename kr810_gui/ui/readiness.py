@@ -135,10 +135,10 @@ def summarize(checks):
     bad = sum(1 for c in checks if c.state == "bad")
     warn = sum(1 for c in checks if c.state == "warn")
     known = [c for c in checks if c.state != "pending"]
-    if bad:
-        return "bad", f"Còn {bad} điều kiện chưa đạt"
     if any(c.key == "task" and c.state == "warn" for c in checks):
         return "busy", "Đang có tác vụ — theo dõi tiến trình ở cột trái"
+    if bad:
+        return "bad", f"Còn {bad} điều kiện chưa đạt"
     if not known or any(c.state == "pending" for c in checks if c.key != "services"):
         return "idle", "Chưa đủ dữ liệu để đánh giá"
     if warn:
