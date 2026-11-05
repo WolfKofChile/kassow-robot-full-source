@@ -10,6 +10,12 @@
 
 **Spec:** user brief 2026-11-05 (7 items); `docs/superpowers/plans/2026-11-05-control-room-ui.md` Status/Open list; `.impeccable/critique/2026-11-05T08-32-16Z__kr810-gui-ui.md`; DESIGN.md; AGENTS.md.
 
+## Status (2026-11-05)
+
+**Implemented** on `feature/roadmap-phases` (`6f2ace2`…`6332c90`). Offline suite 300 tests OK. Real VTK verified on the offline backend at 1500×900 and 1280×720. Critique 30 → 31/40. Final review: 1 Critical + 1 Important (stale `mqtt_flow_*` fields across cycles) fixed with regression tests. No backend change.
+
+Pending approval: `docs/proposals/2026-11-05-structured-start-pose-result.md`. Deferred minors: start-pose cache race (0.5 s), non-numeric `joint_feedback_age` robustness, viewer constants placement.
+
 ## Global Constraints
 
 - No change under `kr810_gui/application/`, `robot/`, `kord/`, `mqtt/`, `tasks/`, `settings/`, `ros/`, `ros_node.py` without explicit approval.
