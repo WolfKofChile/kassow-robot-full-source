@@ -2,7 +2,7 @@
 
 import html
 
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QTextEdit, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QTextBrowser, QVBoxLayout
 
 from .log_model import LogModel
 from .theme import STATE_COLORS, TEXT_MUTED, button, label, segmented
@@ -50,9 +50,13 @@ class LogPanel(QFrame):
         top.addWidget(clear_button)
         layout.addLayout(top)
 
-        self.view = QTextEdit(self)
+        self.view = QTextBrowser(self)
         self.view.setObjectName("Log")
         self.view.setReadOnly(True)
+        self.view.setOpenLinks(False)  # "(+n dòng)" links only expand entries in place
+        self.view.setOpenExternalLinks(False)
+        self.view.anchorClicked.connect(self._on_anchor)
+        self._expanded = set()
         self.view.document().setMaximumBlockCount(int(max_entries))  # same cap as the model
         self.view.setMinimumHeight(72)
         self.view.setMaximumHeight(132)
@@ -66,13 +70,48 @@ class LogPanel(QFrame):
         tag_html = f'<span style="color:{color};font-weight:700">{tag:<6}</span>'.replace(" ", "&nbsp;")
         if not tag:
             tag_html = "&nbsp;" * 6
-        more = f' <span style="color:{TEXT_MUTED}">(+{entry.extra_lines} dòng)</span>' if entry.extra_lines else ""
+        expanded = entry.id in self._expanded
+        more = ""
+        if entry.extra_lines:
+            link_text = "thu gọn" if expanded else f"+{entry.extra_lines} dòng"
+            more = f' <a href="entry:{entry.id}" style="color:{TEXT_MUTED}">({link_text})</a>'
         text = html.escape(entry.first_line)
         text_color = color if entry.level in ("error", "warn") else "#c9d1dc"
-        return (
+        body = (
             f'<span style="color:{TEXT_MUTED}">{entry.clock}</span>&nbsp;&nbsp;{tag_html}&nbsp;'
             f'<span style="color:{text_color}">{text}</span>{more}'
         )
+        if expanded:
+            indent = "&nbsp;" * 18
+            for line in entry.text.split("\n")[1:]:
+                body += f'<br><span style="color:{TEXT_MUTED}">{indent}{html.escape(line)}</span>'
+        return body
+
+    def _on_anchor(self, url):
+        text = url.toString()
+        if text.startswith("entry:"):
+            try:
+                self.toggle_entry(int(text.split(":", 1)[1]))
+            except ValueError:
+                pass
+
+    def toggle_entry(self, entry_id):
+        """Show or hide the full text of a multi-line entry."""
+        live = self.model.ids()
+        self._expanded &= live
+        if entry_id not in live:
+            return
+        if entry_id in self._expanded:
+            self._expanded.discard(entry_id)
+        else:
+            self._expanded.add(entry_id)
+        bar = self.view.verticalScrollBar()
+        position = bar.value()
+        self._rerender()
+        bar.setValue(position)
+
+    def expanded_ids(self):
+        return set(self._expanded)
 
     def add(self, text, when=None):
         entry = self.model.add(text, when)
@@ -94,6 +133,7 @@ class LogPanel(QFrame):
 
     def clear(self):
         self.model.clear()
+        self._expanded.clear()
         self.view.clear()
         self.latest.set_full_text("")
         self._update_counter()

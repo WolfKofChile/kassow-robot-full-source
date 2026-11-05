@@ -107,3 +107,49 @@ class LogPanelTests(unittest.TestCase):
         self.assertIn("3D: failed", panel.latest.full_text())
         panel.set_collapsed(False)
         self.assertFalse(panel.view.isHidden())
+
+
+class ExpandableEntryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.qt_app = QApplication.instance() or QApplication([])
+
+    def test_entries_get_stable_ids(self):
+        model = LogModel(max_entries=2)
+        ids = [model.add(f"x{i}", when=0.0).id for i in range(3)]
+        self.assertEqual(ids, sorted(set(ids)))
+
+    def test_toggle_shows_and_hides_all_lines(self):
+        from PySide6.QtWidgets import QTextBrowser
+        from kr810_gui.ui.log_panel import LogPanel
+        panel = LogPanel()
+        entry = panel.add("3D: failed\n/path/one: err\n/path/two: err", when=0.0)
+        self.assertIsInstance(panel.view, QTextBrowser)
+        self.assertFalse(panel.view.openLinks())
+        self.assertIn(f"entry:{entry.id}", panel.view.toHtml())
+        panel.toggle_entry(entry.id)
+        self.assertIn("/path/two", panel.view.toPlainText())
+        self.assertIn(entry.id, panel.expanded_ids())
+        panel.set_filter("issues")
+        panel.set_filter("all")
+        self.assertIn("/path/two", panel.view.toPlainText())
+        panel.toggle_entry(entry.id)
+        self.assertNotIn("/path/two", panel.view.toPlainText())
+
+    def test_clicking_the_link_toggles(self):
+        from PySide6.QtCore import QUrl
+        from kr810_gui.ui.log_panel import LogPanel
+        panel = LogPanel()
+        entry = panel.add("a\nb", when=0.0)
+        panel.view.anchorClicked.emit(QUrl(f"entry:{entry.id}"))
+        self.assertIn(entry.id, panel.expanded_ids())
+
+    def test_unknown_or_dropped_ids_are_ignored(self):
+        from kr810_gui.ui.log_panel import LogPanel
+        panel = LogPanel(max_entries=1)
+        first = panel.add("a\nb", when=0.0)
+        panel.add("c", when=1.0)
+        panel.toggle_entry(first.id)
+        panel.toggle_entry(99999)
+        self.assertNotIn("a", panel.view.toPlainText().split())

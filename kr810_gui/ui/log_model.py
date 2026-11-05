@@ -32,6 +32,7 @@ class LogEntry:
     when: float
     level: str
     text: str
+    id: int = 0
 
     @property
     def first_line(self):
@@ -51,10 +52,12 @@ class LogModel:
 
     def __init__(self, max_entries=3000):
         self._entries = deque(maxlen=int(max_entries))
+        self._next_id = 1
 
     def add(self, text, when=None):
         text = str(text).rstrip()
-        entry = LogEntry(time.time() if when is None else float(when), classify(text), text)
+        entry = LogEntry(time.time() if when is None else float(when), classify(text), text, self._next_id)
+        self._next_id += 1
         self._entries.append(entry)
         return entry
 
@@ -64,6 +67,9 @@ class LogModel:
     @staticmethod
     def matches(entry, filter_key):
         return filter_key != "issues" or entry.level in ("error", "warn")
+
+    def ids(self):
+        return {entry.id for entry in self._entries}
 
     def visible(self, filter_key="all"):
         return [entry for entry in self._entries if self.matches(entry, filter_key)]
