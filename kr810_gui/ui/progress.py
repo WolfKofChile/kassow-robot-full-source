@@ -87,22 +87,32 @@ def _completion_row(status, motion_rows):
     return StepRow(6, title, row_state, detail)
 
 
-def cycle_progress(status, direction_hint="A_TO_B", last_index=None):
+def cycle_progress(status, direction_hint="A_TO_B", last_index=None, mqtt_cycle=False):
+    """Rows for the current cycle.
+
+    ``mqtt_cycle`` must say whether *this* cycle ran under the MQTT workflow.
+    The ``mqtt_flow_*`` fields keep the last job's values after it ends, so
+    they only describe the current cycle when the caller has established that
+    (see ``ProgressPanel``, which latches it from ``mqtt_flow_active``).
+    """
     status = status or {}
-    rows = _motion_progress(status, direction_hint, last_index)
-    if status.get("mqtt_flow_process"):
+    rows = _motion_progress(status, direction_hint, last_index, mqtt_cycle)
+    if mqtt_cycle:
         rows.append(_completion_row(status, rows))
     return rows
 
 
-def _motion_progress(status, direction_hint, last_index):
+def _motion_progress(status, direction_hint, last_index, mqtt_cycle):
     state = str(status.get("process_state") or "IDLE").upper()
     step = str(status.get("process_step") or "")
     letter_source = state if _LETTER_RE.match(state) else step
     titles = _titles(*_letters(letter_source, direction_hint))
 
     current, mark = None, None
-    robot_completed = state == "ERROR" and status.get("mqtt_flow_last_event") == COMPLETION_FAILED_EVENT
+    robot_completed = (
+        mqtt_cycle and state == "ERROR"
+        and status.get("mqtt_flow_last_event") == COMPLETION_FAILED_EVENT
+    )
     if state == "DONE" or robot_completed:
         return [StepRow(i, t, "ok", d) for i, (t, d) in enumerate(titles)]
     if state in ("ERROR", "ABORTED"):

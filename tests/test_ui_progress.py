@@ -71,20 +71,30 @@ class CompletionPublishTests(unittest.TestCase):
               "mqtt_flow_last_event": "CONVON_PUBLISH_FAILED"}
 
     def test_robot_completed_but_publish_failed_keeps_motion_steps_done(self):
-        rows = cycle_progress(self.FAILED)
+        rows = cycle_progress(self.FAILED, mqtt_cycle=True)
         self.assertEqual(states(rows), ["ok"] * 6 + ["bad"])
         self.assertEqual(rows[6].index, 6)
         self.assertIn("hoàn tất", rows[6].title)
 
     def test_mqtt_cycle_shows_completion_row_states(self):
         running = cycle_progress({"process_state": "STEP_3_MOVEJOINT_B_PRIME", "mqtt_flow_process": "export",
-                                  "mqtt_flow_state": "ROBOT_TASK"})
+                                  "mqtt_flow_state": "ROBOT_TASK"}, mqtt_cycle=True)
         self.assertEqual(states(running)[6], "pending")
-        done = cycle_progress({"process_state": "DONE", "mqtt_flow_process": "export", "mqtt_flow_state": "DONE"})
+        done = cycle_progress({"process_state": "DONE", "mqtt_flow_process": "export", "mqtt_flow_state": "DONE"},
+                              mqtt_cycle=True)
         self.assertEqual(states(done), ["ok"] * 7)
 
     def test_robot_only_cycle_has_six_rows(self):
         self.assertEqual(len(cycle_progress({"process_state": "DONE", "mqtt_flow_process": ""})), 6)
+
+    def test_stale_publish_failure_does_not_mark_a_manual_fault_as_completed(self):
+        manual_fault = dict(self.FAILED, process_step="STEP_3_MOVEJOINT_B_PRIME", process_error="arrival timeout")
+        rows = cycle_progress(manual_fault, mqtt_cycle=False)
+        self.assertEqual(states(rows), ["ok", "ok", "ok", "bad", "pending", "pending"])
+
+    def test_completion_row_hidden_for_robot_only_cycle_even_with_stale_mqtt_fields(self):
+        stale = {"process_state": "DONE", "mqtt_flow_process": "export", "mqtt_flow_state": "DONE"}
+        self.assertEqual(len(cycle_progress(stale, mqtt_cycle=False)), 6)
 
     def test_failed_publish_headline(self):
         headline, raw = describe_process_error("ERROR", "EXPORT robot completed",

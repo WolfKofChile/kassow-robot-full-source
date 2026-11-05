@@ -174,9 +174,12 @@ def _render_process(owner, status):
         owner.progress_panel.render(status, getattr(owner, "progress_direction_hint", "A_TO_B"))
     if hasattr(owner, "status_banner"):
         if error:
-            headline, raw = describe_process_error(
-                upper, step, error, str(status.get("mqtt_flow_last_event") or "")
+            panel = getattr(owner, "progress_panel", None)
+            flow_event = (
+                str(status.get("mqtt_flow_last_event") or "")
+                if panel is not None and panel.mqtt_cycle else ""
             )
+            headline, raw = describe_process_error(upper, step, error, flow_event)
             owner.status_banner.setText(headline)
             owner.status_banner.setToolTip(raw)
             set_state(owner.status_banner, chip_state if chip_state in ("bad", "warn") else "bad")

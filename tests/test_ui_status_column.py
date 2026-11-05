@@ -37,15 +37,39 @@ class StatusColumnTests(unittest.TestCase):
         self.assertIn("task aborted", owner.status_banner.toolTip())
         self.assertEqual(owner.progress_panel.row_states()[2], "bad")
 
+    MQTT_FAIL = {"process_state": "ERROR", "process_step": "EXPORT robot completed",
+                 "process_error": "Robot completed but CONVON publish failed",
+                 "mqtt_flow_active": False, "mqtt_flow_process": "export", "mqtt_flow_state": "ERROR",
+                 "mqtt_flow_last_event": "CONVON_PUBLISH_FAILED"}
+
     def test_publish_failure_banner_and_seven_rows(self):
         owner = make_owner()
-        render_status(owner, {"process_state": "DONE", "mqtt_flow_process": "export", "mqtt_flow_state": "ROBOT_TASK"})
-        render_status(owner, {"process_state": "ERROR", "process_step": "EXPORT robot completed",
-                              "process_error": "Robot completed but CONVON publish failed",
-                              "mqtt_flow_process": "export", "mqtt_flow_state": "ERROR",
-                              "mqtt_flow_last_event": "CONVON_PUBLISH_FAILED"})
+        render_status(owner, {"process_state": "MQTT_WAIT_CONVOFF", "mqtt_flow_active": True,
+                              "mqtt_flow_process": "export", "mqtt_flow_state": "WAIT_TRIGGER"})
+        render_status(owner, {"process_state": "STEP_5_HOME", "mqtt_flow_active": True,
+                              "mqtt_flow_process": "export", "mqtt_flow_state": "ROBOT_TASK"})
+        render_status(owner, self.MQTT_FAIL)
         self.assertEqual(owner.progress_panel.row_states(), ["ok"] * 6 + ["bad"])
         self.assertIn("Robot đã hoàn tất", owner.status_banner.text())
+
+    def test_later_manual_fault_is_not_shown_as_completed(self):
+        owner = make_owner()
+        render_status(owner, {"process_state": "MQTT_WAIT_CONVOFF", "mqtt_flow_active": True,
+                              "mqtt_flow_process": "export", "mqtt_flow_state": "WAIT_TRIGGER"})
+        render_status(owner, self.MQTT_FAIL)
+        render_status(owner, {"process_state": "IDLE", "mqtt_flow_active": False,
+                              "mqtt_flow_process": "export", "mqtt_flow_state": "ERROR",
+                              "mqtt_flow_last_event": "CONVON_PUBLISH_FAILED"})
+        self.assertEqual(len(owner.progress_panel.row_states()), 6)
+        stale = {"mqtt_flow_active": False, "mqtt_flow_process": "export", "mqtt_flow_state": "ERROR",
+                 "mqtt_flow_last_event": "CONVON_PUBLISH_FAILED"}
+        render_status(owner, dict(stale, process_state="STARTING"))
+        render_status(owner, dict(stale, process_state="STEP_3_MOVEJOINT_B_PRIME"))
+        render_status(owner, dict(stale, process_state="ERROR", process_step="STEP_3_MOVEJOINT_B_PRIME",
+                                  process_error="arrival timeout"))
+        self.assertEqual(owner.progress_panel.row_states(), ["ok", "ok", "ok", "bad", "pending", "pending"])
+        self.assertNotIn("Robot đã hoàn tất", owner.status_banner.text())
+        self.assertIn("bước 3/5", owner.status_banner.text())
 
     def test_abort_requested_keeps_last_step(self):
         owner = make_owner()
