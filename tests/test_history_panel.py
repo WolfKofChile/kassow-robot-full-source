@@ -51,7 +51,7 @@ class HistoryPanelTests(unittest.TestCase):
         self.assertEqual(panel.table.rowCount(), 4)
         self.assertEqual(panel.table.item(0, 1).text(), "B → A")
         self.assertEqual(panel.table.item(1, 3).text(), "Lỗi")
-        self.assertEqual(panel.table.item(1, 5).toolTip(), "controller rejected MoveLinear")
+        self.assertEqual(panel.table.item(1, 5).toolTip(), "STEP_2_DESCEND_A\ncontroller rejected MoveLinear")
         self.assertEqual(panel.success_value.text(), "67 %")
         self.assertIn("/tmp/telemetry", panel.path_label.text())
 
@@ -64,6 +64,22 @@ class HistoryPanelTests(unittest.TestCase):
         self.assertEqual(panel.table.item(1, 5).text(), "Bước 2/5")
         self.assertRegex(panel.table.item(0, 0).text(), r"^\d\d:\d\d:\d\d$")
         self.assertIn("/", panel.table.item(0, 0).toolTip())
+
+    def test_failed_step_tooltip_parts_are_optional(self):
+        rows = [
+            {"start_time": 1.0, "direction": "A_TO_B", "mode": "manual", "status": "failed",
+             "duration_s": 1.0, "failed_step": "PREFLIGHT_KORD", "reason": ""},
+            {"start_time": 2.0, "direction": "A_TO_B", "mode": "manual", "status": "failed",
+             "duration_s": 1.0, "failed_step": "", "reason": "watchdog"},
+            {"start_time": 3.0, "direction": "A_TO_B", "mode": "manual", "status": "completed",
+             "duration_s": 1.0, "failed_step": None, "reason": None},
+        ]
+        panel = HistoryPanel(Ros(rows))
+        panel.refresh()
+        self.assertEqual(panel.table.item(0, 5).toolTip(), "PREFLIGHT_KORD")
+        self.assertEqual(panel.table.item(1, 5).toolTip(), "watchdog")
+        self.assertEqual(panel.table.item(2, 5).toolTip(), "")
+        self.assertEqual(panel.table.item(2, 5).text(), "")
 
     def test_telemetry_path_under_home_is_shortened(self):
         import os

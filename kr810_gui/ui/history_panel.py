@@ -41,6 +41,12 @@ def short_path(path):
     return "~" + text[len(home):] if text == home or text.startswith(home + os.sep) else text
 
 
+def failed_step_tooltip(row):
+    """Raw failed step code and backend reason, each only when present."""
+    parts = (row.get("failed_step"), row.get("reason"))
+    return "\n".join(str(part) for part in parts if part)
+
+
 def failed_step_text(step):
     index = step_index(step)
     if index:
@@ -158,6 +164,6 @@ class HistoryPanel(QWidget):
                     item.setToolTip(when_full)
                 if column == 3:
                     item.setForeground(QColor(STATE_COLORS[state][0]))
-                if column == 5 and row.get("reason"):
-                    item.setToolTip(str(row.get("reason")))
+                if column == 5:
+                    item.setToolTip(failed_step_tooltip(row))
                 self.table.setItem(index, column, item)
