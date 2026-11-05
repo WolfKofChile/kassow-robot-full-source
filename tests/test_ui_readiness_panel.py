@@ -1,0 +1,97 @@
+import unittest
+
+from PySide6.QtWidgets import QApplication, QWidget
+
+from kr810_gui.ui.process_controls import ProcessControls
+
+TAUGHT = {
+    "point_a_ready": True, "point_a_prime_ready": True, "point_b_ready": True, "point_b_prime_ready": True,
+    "point_a": [1] * 7, "point_a_prime": [2] * 7, "point_b": [3] * 7, "point_b_prime": [4] * 7,
+    "point_a_tcp": {"pos": [0, 0, 10], "rot": [0, 0, 0]},
+    "point_a_prime_tcp": {"pos": [0, 0, 110], "rot": [0, 0, 0]},
+    "point_b_tcp": {"pos": [100, 100, 10], "rot": [0, 0, 0]},
+    "point_b_prime_tcp": {"pos": [100, 100, 110], "rot": [0, 0, 0]},
+}
+
+
+class Ros:
+    app_enabled = True
+
+    def __init__(self):
+        self.start_pose_calls = []
+
+    def reset_task(self):
+        return True
+
+    def check_start_pose(self, direction, source_approach):
+        self.start_pose_calls.append((direction, list(source_approach)))
+        return False, "robot is not at a known start pose: 12.0°"
+
+
+def make_window(ros, data):
+    window = QWidget()
+    window.ros = ros
+    window.custom_dialog = None
+    window.get_speed = lambda: 10.0
+    window.set_speed = lambda _value: None
+    window.load_phase1_points = lambda: dict(data)
+    window.open_custom = lambda: None
+    window.start_pick_place = lambda *_a, **_k: None
+    return window
+
+
+class ReadinessPanelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.qt_app = QApplication.instance() or QApplication([])
+
+    def test_panel_rows_come_from_existing_checks(self):
+        ros = Ros()
+        window = make_window(ros, TAUGHT)
+        controls = ProcessControls(window)
+        controls.build_panel()
+        controls.render_readiness({"app_enabled": True, "system_state_age": 0.2, "kord_live": True,
+                                   "process_state": "IDLE"}, force=True)
+        rows = controls.readiness_panel.row_states()
+        self.assertEqual(rows["points"], "ok")
+        self.assertEqual(rows["geometry"], "ok")
+        self.assertEqual(rows["start_pose"], "bad")
+        self.assertEqual(rows["services"], "pending")
+        self.assertEqual(ros.start_pose_calls[-1], ("A_TO_B", [2] * 7))
+
+    def test_reverse_direction_checks_b_prime(self):
+        ros = Ros()
+        window = make_window(ros, TAUGHT)
+        controls = ProcessControls(window)
+        controls.build_panel()
+        controls.direction_buttons["B_TO_A"].click()
+        controls.render_readiness({"process_state": "IDLE"}, force=True)
+        self.assertEqual(ros.start_pose_calls[-1], ("B_TO_A", [4] * 7))
+
+    def test_backend_without_start_pose_check_is_pending(self):
+        class BareRos:
+            app_enabled = True
+
+            def reset_task(self):
+                return True
+
+        window = make_window(BareRos(), {})
+        controls = ProcessControls(window)
+        controls.build_panel()
+        controls.render_readiness({"process_state": "IDLE"}, force=True)
+        rows = controls.readiness_panel.row_states()
+        self.assertEqual(rows["start_pose"], "pending")
+        self.assertEqual(rows["points"], "bad")
+
+    def test_start_pose_check_exception_is_shown_as_pending(self):
+        ros = Ros()
+        ros.check_start_pose = lambda *_a: (_ for _ in ()).throw(RuntimeError("boom"))
+        window = make_window(ros, TAUGHT)
+        controls = ProcessControls(window)
+        controls.build_panel()
+        controls.render_readiness({"process_state": "IDLE"}, force=True)
+        self.assertEqual(controls.readiness_panel.row_states()["start_pose"], "pending")
+
+
+if __name__ == "__main__":
+    unittest.main()

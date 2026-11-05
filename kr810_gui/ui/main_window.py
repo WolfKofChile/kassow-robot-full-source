@@ -420,6 +420,7 @@ class RobotGUI(QMainWindow):
     @Slot(object)
     def update_status(self, status):
         render_status(self, status)
+        self.process_controls.render_readiness(status)
         # Refresh the history once when a cycle reaches a terminal phase.
         phase = status.get("process_phase")
         if phase != getattr(self, "_last_phase", None):

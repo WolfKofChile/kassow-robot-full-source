@@ -8,6 +8,8 @@ The operator flow is three explicit choices followed by one start button:
 vertical-pair geometry, and an explicit confirmation that defaults to *No*.
 """
 
+import time
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
@@ -23,11 +25,16 @@ from ..config import (
     MAX_PHASE1_CARTESIAN_SPEED_MM_S,
 )
 from ..runtime.validation import validate_vertical_pair
+from .readiness import evaluate_readiness
+from .readiness_panel import ReadinessPanel
 from .teach_controls import CustomMotionDialog
 from .theme import button, card, label, segmented, set_state
 
 
 POINT_NAMES = ("A'", "A", "B'", "B")
+# (badge name, saved-file key prefix, teach-dialog attribute prefix)
+POINT_KEYS = (("A", "point_a"), ("A'", "point_a_prime"), ("B", "point_b"), ("B'", "point_b_prime"))
+START_POSE_RECHECK_SEC = 0.5
 
 
 class ProcessControls:
@@ -35,6 +42,10 @@ class ProcessControls:
         self.gui = gui
         self.direction = "A_TO_B"
         self.mode = "robot"
+        self.readiness_panel = None
+        self._last_status = {}
+        self._saved_points = {}
+        self._start_pose_cache = (None, 0.0, None)  # (direction, checked_at, result)
 
     # ------------------------------------------------------------------
     # Panel
@@ -45,6 +56,10 @@ class ProcessControls:
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
+
+        # Run conditions (display of existing checks only) -----------------
+        self.readiness_panel = ReadinessPanel(panel)
+        layout.addWidget(self.readiness_panel.frame)
 
         # 1. Taught points ------------------------------------------------
         points_card, points = card("① Điểm dạy")
@@ -124,6 +139,7 @@ class ProcessControls:
             label("Lần đầu nên chạy với Master Speed thấp trên Teach Pendant.", "Hint", wrap=True)
         )
         saved = gui.load_phase1_points()
+        self._saved_points = dict(saved or {})
         if saved.get("cartesian_speed_mm_s") is not None:
             gui.phase1_cart_speed.setValue(float(saved["cartesian_speed_mm_s"]))
         layout.addWidget(speed_card)
@@ -156,10 +172,65 @@ class ProcessControls:
     def _set_direction(self, key):
         self.direction = key
         self._refresh_texts()
+        self.render_readiness(self._last_status, force=True)
 
     def _set_mode(self, key):
         self.mode = key
         self._refresh_texts()
+        self.render_readiness(self._last_status, force=True)
+
+    # ------------------------------------------------------------------
+    # Run conditions (read-only mirror of existing checks)
+    # ------------------------------------------------------------------
+    def _taught_points(self):
+        """Return ``{name: (ready, joints, tcp)}`` from the teach dialog or the saved file."""
+        dialog = self.gui.custom_dialog
+        points = {}
+        for name, key in POINT_KEYS:
+            if dialog is not None:
+                ready = bool(getattr(dialog, f"{key}_ready", False))
+                tcp = getattr(dialog, f"{key}_tcp", None)
+                getter = getattr(dialog, f"get_{key}", None)
+                joints = getter() if callable(getter) else None
+            else:
+                ready = bool(self._saved_points.get(f"{key}_ready", False))
+                tcp = self._saved_points.get(f"{key}_tcp")
+                tcp = tcp if isinstance(tcp, dict) else None
+                joints = self._saved_points.get(key)
+            points[name] = (ready and tcp is not None, joints, tcp)
+        return points
+
+    def _start_pose(self, source_joints, force):
+        checker = getattr(self.gui.ros, "check_start_pose", None)
+        if not callable(checker) or source_joints is None or len(list(source_joints)) != 7:
+            return None
+        cached_direction, checked_at, result = self._start_pose_cache
+        now = time.monotonic()
+        if not force and cached_direction == self.direction and now - checked_at < START_POSE_RECHECK_SEC:
+            return result
+        try:
+            ok, detail = checker(self.direction, list(source_joints))
+            result = (bool(ok), str(detail))
+        except Exception:  # a display check must never break the panel
+            result = None
+        self._start_pose_cache = (self.direction, now, result)
+        return result
+
+    def render_readiness(self, status, force=False):
+        self._last_status = dict(status or {})
+        if self.readiness_panel is None:
+            return
+        points = self._taught_points()
+        points_ready = {name: entry[0] for name, entry in points.items()}
+        geometry = {}
+        if all(points_ready.values()):
+            for low, high in (("A", "A'"), ("B", "B'")):
+                ok, detail = validate_vertical_pair(low, points[low][2], high, points[high][2])
+                geometry[low] = (bool(ok), str(detail))
+        source = "B'" if self.direction == "B_TO_A" else "A'"
+        start_pose = self._start_pose(points[source][1], force) if points_ready.get(source) else None
+        checks = evaluate_readiness(self._last_status, points_ready, geometry, start_pose, self.mode)
+        self.readiness_panel.render(checks)
 
     def _refresh_texts(self):
         gui = self.gui
@@ -222,6 +293,7 @@ class ProcessControls:
         dialog = self.gui.custom_dialog
         if dialog is None:
             data = self.gui.load_phase1_points()
+            self._saved_points = dict(data or {})
             checks = {
                 "A'": bool(data.get("point_a_prime_ready", False)) and isinstance(data.get("point_a_prime_tcp"), dict),
                 "A": bool(data.get("point_a_ready", False)) and isinstance(data.get("point_a_tcp"), dict),
@@ -241,6 +313,7 @@ class ProcessControls:
                 continue
             badge.setText(f"{name}\n{'✓ sẵn sàng' if ok else 'chưa có'}")
             set_state(badge, "ok" if ok else "warn")
+        self.render_readiness(self._last_status, force=True)
 
     def _validate_vertical_pair(self, low_name, low_tcp, high_name, high_tcp):
         return validate_vertical_pair(low_name, low_tcp, high_name, high_tcp)

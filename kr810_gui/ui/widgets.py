@@ -1,0 +1,104 @@
+"""Small painted widgets shared by the operator panels.
+
+Icons are drawn with QPainter in one stroke weight instead of Unicode glyphs,
+so they render identically regardless of the installed fonts.
+"""
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
+
+from .theme import BORDER_STRONG, STATE_COLORS, TEXT_FAINT
+
+MARK_STATES = ("ok", "warn", "bad", "busy", "idle", "pending")
+
+
+class StatusMark(QWidget):
+    """A 14 px state indicator: check, cross, alert, running dot or pending dash."""
+
+    def __init__(self, state="pending", size=14, parent=None):
+        super().__init__(parent)
+        self._state = state
+        self._size = size
+        self.setFixedSize(size, size)
+
+    def state(self):
+        return self._state
+
+    def set_state(self, state):
+        if state not in MARK_STATES:
+            state = "pending"
+        if state != self._state:
+            self._state = state
+            self.update()
+
+    def sizeHint(self):
+        return QSize(self._size, self._size)
+
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        size = float(self._size)
+        rect = QRectF(1.0, 1.0, size - 2.0, size - 2.0)
+        state = self._state
+        if state in STATE_COLORS and state not in ("idle",):
+            fg, bg, border = STATE_COLORS[state]
+        else:
+            fg, bg, border = TEXT_FAINT, "transparent", BORDER_STRONG
+        painter.setPen(QPen(QColor(border if state != "ok" else fg), 1.2))
+        painter.setBrush(QColor(bg) if bg != "transparent" else Qt.NoBrush)
+        painter.drawEllipse(rect)
+
+        pen = QPen(QColor(fg), 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.NoBrush)
+        c = size / 2.0
+        u = size / 14.0
+        if state == "ok":
+            path = QPainterPath(QPointF(c - 3.2 * u, c + 0.2 * u))
+            path.lineTo(c - 0.8 * u, c + 2.6 * u)
+            path.lineTo(c + 3.4 * u, c - 2.4 * u)
+            painter.drawPath(path)
+        elif state == "bad":
+            d = 2.6 * u
+            painter.drawLine(QPointF(c - d, c - d), QPointF(c + d, c + d))
+            painter.drawLine(QPointF(c - d, c + d), QPointF(c + d, c - d))
+        elif state == "warn":
+            painter.drawLine(QPointF(c, c - 3.2 * u), QPointF(c, c + 0.8 * u))
+            painter.drawPoint(QPointF(c, c + 3.0 * u))
+        elif state == "busy":
+            painter.setBrush(QColor(fg))
+            painter.setPen(Qt.NoPen)
+            painter.drawEllipse(QPointF(c, c), 2.4 * u, 2.4 * u)
+        else:
+            painter.drawLine(QPointF(c - 2.4 * u, c), QPointF(c + 2.4 * u, c))
+        painter.end()
+
+
+class ElidedLabel(QLabel):
+    """Single-line label that elides on the right and keeps the full text as tooltip."""
+
+    def __init__(self, text="", object_name=None, parent=None):
+        super().__init__(parent)
+        if object_name:
+            self.setObjectName(object_name)
+        self._full = ""
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.set_full_text(text)
+
+    def full_text(self):
+        return self._full
+
+    def set_full_text(self, text, tooltip=None):
+        self._full = str(text)
+        self.setToolTip(tooltip if tooltip else self._full)
+        self._elide()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._elide()
+
+    def _elide(self):
+        width = max(0, self.width())
+        metrics = QFontMetrics(self.font())
+        super().setText(metrics.elidedText(self._full, Qt.ElideRight, width) if width else self._full)

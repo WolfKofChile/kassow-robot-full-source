@@ -77,6 +77,10 @@ QLabel#StepNumber {{
     color: {TEXT}; font-weight: 800; font-size: 12px; min-width: 22px; max-width: 22px;
     min-height: 22px; max-height: 22px; padding: 0;
 }}
+QLabel#RowLabel {{ color: {TEXT}; font-size: 12px; }}
+QLabel#RowDetail {{ color: {TEXT_MUTED}; font-size: 12px; }}
+QLabel#RowDetail[state="bad"] {{ color: #fca5a5; }}
+QLabel#RowDetail[state="warn"] {{ color: #fcd34d; }}
 QLabel#Caption {{ color: {TEXT_MUTED}; font-size: 11px; }}
 QLabel#Value {{ font-family: {MONO_STACK}; font-size: 13px; font-weight: 600; }}
 QLabel#BigValue {{ font-family: {MONO_STACK}; font-size: 15px; font-weight: 700; }}
