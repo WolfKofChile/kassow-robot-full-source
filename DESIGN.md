@@ -257,7 +257,7 @@ Neither Inter nor JetBrains Mono is installed on the current lab machine, so the
 A fixed-structure desktop window: default size about 96% × 94% of the screen, capped at 1600 × 960, with a 1120 × 680 minimum.
 
 - **Window:** 12px horizontal / 10px vertical outer margin; 10px gap between all major regions.
-- **Header strip:** identity (title + eliding subtitle), then the ROS 2 · KORD · MQTT · TP status chips and the GIẢ LẬP OFFLINE marker, a stretch, then the ĐIỀU KHIỂN toggle and DỪNG TÁC VỤ (with its "Không phải E-STOP" caption) on the far right. It must fit at the 1120px minimum without overlap.
+- **Header strip:** identity (title + eliding subtitle), then the ROS 2 · KORD · MQTT · TP status chips and the GIẢ LẬP OFFLINE marker, a stretch, then the ĐIỀU KHIỂN toggle and DỪNG TÁC VỤ (with its "Không phải E-STOP" caption) on the far right. It must fit at the 1120px minimum without overlap. Below 1200px the header compacts: tighter chip padding, "OFFLINE" instead of "GIẢ LẬP OFFLINE", and the Camera chip without "giả lập". The warn colour, tooltip and overlay still mark simulation.
 - **Body:** three columns.
   - *Status column* (262–312px, scrolls vertically): process pill, elapsed line, Vietnamese banner, the six-row cycle stepper, then joints and TCP.
   - *Khung cảnh trạm* (takes all remaining width): a 3D | Camera segmented switch over a stacked view.
@@ -303,6 +303,7 @@ A row of checkable neutral buttons with square inner corners. The checked segmen
 ### Chips, Badges, Pills, Banners (state family)
 All four take a `state` of ok / warn / bad / busy / idle and use that state's text / background / 1px border triplet.
 - **Status chip:** capsule (12px) holding a painted 12px status lamp, a fixed title and a value ("ROS 2  Live"). Header connection chips. The tooltip carries data age and source.
+- **Camera chip:** a Status chip that stays hidden until a vision source runs. Values: "15 fps", "15 fps · giả lập" (warn), "Hết nguồn", "Lỗi", "Dừng". The tooltip states "Chỉ quan sát — không điều khiển robot".
 - **Chip:** capsule (12px), 4px × 11px, 12px/700, text only. The offline marker.
 - **Badge:** 7px radius, two-line centered label. Taught-point readiness in teaching order (A, A', B, B'), worded "đã dạy" / "chưa có".
 - **Pill:** 8px radius, 16px/800, centered. The single process-state readout at the top of the status column.
@@ -336,7 +337,7 @@ Six rows (preflight + steps 1–5), plus a seventh "Gửi tín hiệu hoàn tấ
 A Panel Graphite card with a Seam Strong border, 14 / 12px padding, pinned under the Vận hành scroll area. Holds Start (46px), RESET and the centered start hint.
 
 ### Cell View and Camera View
-A segmented `sm` switch (Mô hình 3D | Camera) above a stacked view. The VTK scene background is Raised Graphite, not Console Black, so the dark KR810 links stay legible; camera presets sit at 1.15 × the scene span. The camera view paints frames letter-boxed on Console Black, with detection boxes in Running Cyan (2px) and a label tag (`class 0.91`). An empty source explains that vision is observer-only.
+A segmented `sm` switch (Mô hình 3D | Camera) above a stacked view. The VTK scene background is Raised Graphite, not Console Black, so the dark KR810 links stay legible; camera presets sit at 1.15 × the scene span. The camera view paints frames letter-boxed on Console Black, with detection boxes in Running Cyan (2px) and a label tag (`class 0.91`). An empty source explains that vision is observer-only. A one-line overlay (source · detector · fps · latency) sits at the top right in the chip's state colour; simulated data is tagged "GIẢ LẬP" and drawn in Hold Amber, never healthy green.
 
 ### Data: Log and History Table
 - **Log:** Console Black well, Seam border, 8px radius, mono 12px in Log Ink. Each line is clock · level tag (LỖI / CHÚ Ý / XONG in that state's text color) · first line, plus a muted "(+n dòng)" link for multi-line messages that expands the full text in place ("(thu gọn)" collapses it). A segmented "Tất cả | Cảnh báo && lỗi n" filter, plus Thu gọn / Mở rộng and Xóa.
