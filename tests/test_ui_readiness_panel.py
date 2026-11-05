@@ -97,6 +97,27 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class StartPoseCacheTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.qt_app = QApplication.instance() or QApplication([])
+
+    def test_cache_is_refreshed_when_feedback_becomes_fresh(self):
+        ros = Ros()
+        ros.feedback_fresh = False
+        ros.check_start_pose = lambda direction, joints: (
+            (True, "start pose OK") if ros.feedback_fresh else (False, "cannot verify")
+        )
+        window = make_window(ros, TAUGHT)
+        controls = ProcessControls(window)
+        controls.build_panel()
+        controls.render_readiness({"process_state": "IDLE", "joint_feedback_age": None}, force=True)
+        self.assertEqual(controls.readiness_panel.row_states()["start_pose"], "pending")
+        ros.feedback_fresh = True
+        controls.render_readiness({"process_state": "IDLE", "joint_feedback_age": 0.01})  # within 0.5 s
+        self.assertEqual(controls.readiness_panel.row_states()["start_pose"], "ok")
+
+
 class CorruptSavedPointsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

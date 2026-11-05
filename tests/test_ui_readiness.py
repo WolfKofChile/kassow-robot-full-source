@@ -101,6 +101,11 @@ class ReadinessTests(unittest.TestCase):
                 self.assertEqual(checks["start_pose"].state, "pending")
                 self.assertEqual(checks["start_pose"].detail, "Thiếu phản hồi khớp")
 
+    def test_non_numeric_feedback_age_is_treated_as_stale(self):
+        checks = rows(evaluate_readiness(ready_status(joint_feedback_age="n/a"), ALL_POINTS, GOOD_GEOMETRY,
+                                         (True, ""), "robot"))
+        self.assertEqual(checks["start_pose"].state, "pending")
+
     def test_fresh_feedback_and_failed_check_is_bad_whatever_the_wording(self):
         checks = rows(evaluate_readiness(
             ready_status(joint_feedback_age=0.05), ALL_POINTS, GOOD_GEOMETRY,

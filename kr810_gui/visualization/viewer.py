@@ -6,11 +6,6 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from ..config import MODEL_RENDER_EPSILON_DEG, MODEL_RENDER_HZ
-
-# Presentation only. Raised Graphite (#1d222b) lets the dark KR810 links read
-# against the background; presets frame the robot instead of leaving it small.
-VIEW_BACKGROUND_RGB = (0.114, 0.133, 0.169)
-VIEW_DISTANCE_FACTOR = 1.15
 from .assets import VisualizationAssets
 from .model import (
     RobotDescriptionLoader,
@@ -21,6 +16,11 @@ from .model import (
     translation_matrix as _translation_matrix,
     vec3 as _vec3,
 )
+
+# Presentation only. Raised Graphite (#1d222b) lets the dark KR810 links read
+# against the background; presets frame the robot instead of leaving it small.
+VIEW_BACKGROUND_RGB = (0.114, 0.133, 0.169)
+VIEW_DISTANCE_FACTOR = 1.15
 
 
 class RobotModelWidget(QWidget):

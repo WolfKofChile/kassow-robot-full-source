@@ -77,7 +77,7 @@ def _geometry(points_ready, geometry):
     return Check("geometry", label, "ok", "Đạt", tooltip)
 
 
-def _joint_feedback_stale(status):
+def joint_feedback_stale(status):
     """Same freshness rule as RobotApplication._joint_state_is_fresh, from the status field.
 
     ``joint_feedback_age`` is the age of the sample check_start_pose reads. A
@@ -86,12 +86,15 @@ def _joint_feedback_stale(status):
     if "joint_feedback_age" not in status:
         return False
     age = status.get("joint_feedback_age")
-    return age is None or float(age) > STATE_STALE_SEC
+    try:
+        return age is None or float(age) > STATE_STALE_SEC
+    except (TypeError, ValueError):
+        return True  # an unreadable age cannot prove fresh feedback
 
 
 def _start_pose(start_pose, status):
     label = "Vị trí xuất phát (HOME / điểm tiếp cận)"
-    if _joint_feedback_stale(status):
+    if joint_feedback_stale(status):
         # The pose cannot be verified; telling the operator to move the robot would be wrong.
         detail = "" if start_pose is None else str(start_pose[1])
         return Check("start_pose", label, "pending", "Thiếu phản hồi khớp",

@@ -27,7 +27,7 @@ from ..config import (
     MAX_PHASE1_CARTESIAN_SPEED_MM_S,
 )
 from ..runtime.validation import validate_vertical_pair
-from .readiness import evaluate_readiness
+from .readiness import evaluate_readiness, joint_feedback_stale
 from .readiness_panel import ReadinessPanel
 from .teach_controls import CustomMotionDialog
 from .theme import button, card, label, segmented, set_state
@@ -47,7 +47,7 @@ class ProcessControls:
         self.readiness_panel = None
         self._last_status = {}
         self._saved_points = {}
-        self._start_pose_cache = (None, 0.0, None)  # (direction, checked_at, result)
+        self._start_pose_cache = (None, 0.0, None, None)  # (direction, checked_at, stale, result)
 
     # ------------------------------------------------------------------
     # Panel
@@ -224,7 +224,7 @@ class ProcessControls:
             points[name] = (ready and tcp is not None, joints, tcp)
         return points
 
-    def _start_pose(self, source_joints, force):
+    def _start_pose(self, source_joints, force, stale=None):
         checker = getattr(self.gui.ros, "check_start_pose", None)
         try:
             joints = [float(value) for value in source_joints]
@@ -232,16 +232,19 @@ class ProcessControls:
             return None
         if not callable(checker) or len(joints) != 7:
             return None
-        cached_direction, checked_at, result = self._start_pose_cache
+        cached_direction, checked_at, cached_stale, result = self._start_pose_cache
         now = time.monotonic()
-        if not force and cached_direction == self.direction and now - checked_at < START_POSE_RECHECK_SEC:
+        # Re-check at once when feedback freshness changed, so a "cannot verify"
+        # answer is never shown next to fresh feedback.
+        if (not force and cached_direction == self.direction and cached_stale == stale
+                and now - checked_at < START_POSE_RECHECK_SEC):
             return result
         try:
             ok, detail = checker(self.direction, joints)
             result = (bool(ok), str(detail))
         except Exception:  # a display check must never break the panel
             result = None
-        self._start_pose_cache = (self.direction, now, result)
+        self._start_pose_cache = (self.direction, now, stale, result)
         return result
 
     def render_readiness(self, status, force=False):
@@ -259,7 +262,8 @@ class ProcessControls:
                     ok, detail = False, f"không đọc được điểm dạy: {exc}"
                 geometry[low] = (bool(ok), str(detail))
         source = "B'" if self.direction == "B_TO_A" else "A'"
-        start_pose = self._start_pose(points[source][1], force) if points_ready.get(source) else None
+        stale = joint_feedback_stale(self._last_status)
+        start_pose = self._start_pose(points[source][1], force, stale) if points_ready.get(source) else None
         checks = evaluate_readiness(self._last_status, points_ready, geometry, start_pose, self.mode)
         self.readiness_panel.render(checks)
 
