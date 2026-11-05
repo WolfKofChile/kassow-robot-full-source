@@ -31,9 +31,9 @@ colors:
   state-bad-text: "#fca5a5"
   state-bad-bg: "#2d1414"
   state-bad-border: "#6b2626"
-  state-busy-text: "#93c5fd"
-  state-busy-bg: "#132238"
-  state-busy-border: "#24467a"
+  state-busy-text: "#67e8f9"
+  state-busy-bg: "#0b2930"
+  state-busy-border: "#155e69"
   state-idle-text: "#aeb6c2"
 typography:
   headline:
@@ -113,6 +113,17 @@ components:
     height: "34px"
   button-abort-hover:
     backgroundColor: "{colors.hold-amber-hover}"
+  button-reset:
+    backgroundColor: "{colors.signal-blue}"
+    textColor: "#ffffff"
+    rounded: "{rounded.control}"
+    padding: "7px 12px"
+    height: "46px"
+  button-stop:
+    backgroundColor: "{colors.raised-graphite}"
+    textColor: "{colors.hold-amber}"
+    rounded: "{rounded.control}"
+    padding: "4px 8px"
   button-ghost:
     backgroundColor: "transparent"
     textColor: "{colors.ink-muted}"
@@ -196,12 +207,12 @@ A graphite-and-ink neutral base with four signal hues that only ever encode stat
 - **Signal Blue** (`signal-blue`): the action and selection color. Primary buttons ("Về HOME", "Lưu vị trí hiện tại → A", "Áp dụng & lưu"), the checked segment in segmented controls (A → B / B → A, Chạy ngay / Chờ tín hiệu MQTT), the selected tab underline, focused input borders, checked checkboxes, slider fill, and text selection.
 
 ### Secondary
-- **Go Green** (`go-green`, with dark `go-green-ink` text): the "proceed" color. The BẮT ĐẦU start button and the ĐIỀU KHIỂN toggle when it is on. Its tinted state triplet (`state-ok-*`) marks connected / live / taught / ready chips and badges.
+- **Go Green** (`go-green`, with dark `go-green-ink` text): the "proceed" color. The BẮT ĐẦU start button and the outline of the ĐIỀU KHIỂN toggle when it is on. Its tinted state triplet (`state-ok-*`) marks connected / live / taught / ready chips and badges.
 - **Hold Amber** (`hold-amber`, with dark `hold-amber-ink` text): the "interrupt or take care" color. The DỪNG TÁC VỤ abort button, the GIẢ LẬP OFFLINE chip, and every `warn` state.
 
 ### Tertiary
 - **Fault Red** (`fault-red`): reserved for faults. In practice it appears only as the tinted `state-bad-*` triplet on chips, badges, pills, and banners. A `danger` button variant exists in the style sheet but no screen uses it.
-- **Busy Blue tint** (`state-busy-*`): a running process or step in progress. It is a tinted state, distinct from the solid Signal Blue action fill.
+- **Running Cyan tint** (`state-busy-*`): a running process, an active step, a waiting MQTT trigger. Deliberately cyan, not blue, so "running" never reads as the Signal Blue "selected / action" color.
 
 ### Neutral
 - **Console Black** (`console-black`): window background, and the recessed wells of inputs, tables, and the log.
@@ -246,13 +257,18 @@ Neither Inter nor JetBrains Mono is installed on the current lab machine, so the
 A fixed-structure desktop window: default size about 96% × 94% of the screen, capped at 1600 × 960, with a 1120 × 680 minimum.
 
 - **Window:** 12px horizontal / 10px vertical outer margin; 10px gap between all major regions.
-- **Header strip:** identity (title + subtitle), then connection chips, a stretch, then the ĐIỀU KHIỂN toggle and DỪNG TÁC VỤ on the far right.
-- **Body:** three columns. The status column is fixed between 250 and 300px. The 3D model card takes all remaining width. The tab column holds Vận hành · Thủ công · MQTT · Lịch sử and scrolls vertically, never horizontally.
-- **Footer:** the full-width log card.
+- **Header strip:** identity (title + eliding subtitle), then the ROS 2 · KORD · MQTT · TP status chips and the GIẢ LẬP OFFLINE marker, a stretch, then the ĐIỀU KHIỂN toggle and DỪNG TÁC VỤ (with its "Không phải E-STOP" caption) on the far right. It must fit at the 1120px minimum without overlap.
+- **Body:** three columns.
+  - *Status column* (262–312px, scrolls vertically): process pill, elapsed line, Vietnamese banner, the six-row cycle stepper, then joints and TCP.
+  - *Khung cảnh trạm* (takes all remaining width): a 3D | Camera segmented switch over a stacked view.
+  - *Tab column* (392px): Vận hành · Thủ công · MQTT · Lịch sử. Vận hành scrolls its configuration (Điều kiện chạy, ① ② ③, speeds) above a **pinned action footer** holding Start, RESET and the start hint.
+- **Footer:** the full-width log card. It collapses to a single latest-line strip when the window is shorter than 800px, until the operator toggles it.
 - **Cards:** 14px horizontal padding, 12px top, 14px bottom, 8px internal spacing by default. Grids of values use 10px column / 4px row gaps.
 - Tab content is a vertical stack of cards, numbered ① ② ③ when the order is a procedure (taught points → direction → start mode).
 
-**The Fixed Stations Rule.** The header actions, the status column, and the log never move or hide. Operators find the abort action and the current state in the same place every time.
+**The Fixed Stations Rule.** The header actions, the status column, the action footer and the log never move or hide. Operators find the abort action, the current state and Start/RESET in the same place at every tested size (1120 × 680, 1280 × 720, 1500 × 900).
+
+**The Pinned Decision Rule.** The decisive action of a tab never scrolls out of view. Configuration may scroll; Start/RESET may not.
 
 ## Elevation & Depth
 
@@ -271,21 +287,24 @@ Softly rounded rectangles throughout, with the radius growing with the size of t
 - **Neutral (default):** Raised Graphite fill, Seam Strong border; hover steps to Hover Graphite, pressed to Seam.
 - **Primary:** solid Signal Blue with white text, for the main constructive action in a card.
 - **Start:** solid Go Green with dark green ink, weight 800, large size (34px min height, 14px text). Only BẮT ĐẦU uses it.
-- **Abort:** solid Hold Amber with dark amber ink, weight 800, large, ■ glyph prefix, 160px minimum width, pinned in the header.
+- **Abort:** solid Hold Amber with dark amber ink, weight 800, large, 144px minimum width, pinned in the header with a "Không phải E-STOP" caption beneath.
+- **Reset:** solid Signal Blue, weight 800, 46px tall. RESET is a ghost `sm` button in the action footer until the process is ERROR / ABORTED; then it takes the start button's place and weight.
+- **Stop:** Raised Graphite with a Hold Amber border and text. For stopping a manual motion (Dừng jog).
 - **Ghost:** transparent with a Seam border and Ink Muted text; hover fills Raised Graphite and brightens the text. Used for secondary tools (Xóa, Làm mới, Mặc định, Chạy thử…).
 - **Disabled:** every filled variant collapses to Raised Graphite with Ink Faint text, so a disabled start button can't be mistaken for an available one.
 - **Sizes:** `lg` (34px / 14px) for decisive actions, `sm` (4px × 8px / 12px) for inline tools, `jog` (17px / 800) for the jog pad arrows.
 
 ### Enable Toggle (signature)
-The ĐIỀU KHIỂN checkable button in the header: at least 170 × 30px, weight 800. Off is neutral graphite with the text "ĐIỀU KHIỂN: TẮT". On fills Go Green. Its tooltip states that it is a software command gate, not a safety enable.
+The ĐIỀU KHIỂN checkable button in the header: at least 140 × 30px, weight 800. Off is neutral graphite with the text "ĐIỀU KHIỂN: TẮT". On is an **outline**: dark green fill, 2px Go Green border, light green text. It is never a solid green lamp, because a software gate must not look like a "safe" signal. Its tooltip states that it is a software command gate, not a safety enable.
 
 ### Segmented Control
 A row of checkable neutral buttons with square inner corners. The checked segment fills Signal Blue with white text; unchecked segments use Ink Muted. Used for exclusive choices like direction and start mode.
 
 ### Chips, Badges, Pills, Banners (state family)
 All four take a `state` of ok / warn / bad / busy / idle and use that state's text / background / 1px border triplet.
-- **Chip:** capsule (12px), 4px × 11px, 12px/700. Header connection status ("Robot ● Kết nối") and the offline marker.
-- **Badge:** 7px radius, two-line centered label. Taught-point readiness (A', A, B', B).
+- **Status chip:** capsule (12px) holding a painted 12px status lamp, a fixed title and a value ("ROS 2  Live"). Header connection chips. The tooltip carries data age and source.
+- **Chip:** capsule (12px), 4px × 11px, 12px/700, text only. The offline marker.
+- **Badge:** 7px radius, two-line centered label. Taught-point readiness in teaching order (A, A', B, B'), worded "đã dạy" / "chưa có".
 - **Pill:** 8px radius, 16px/800, centered. The single process-state readout at the top of the status column.
 - **Banner:** 8px radius, 8px × 10px, weight 600, wrapping. Inline route or process messages; hidden when empty.
 
@@ -304,22 +323,41 @@ All four take a `state` of ok / warn / bad / busy / idle and use that state's te
 ### Navigation (tabs)
 Text-only tabs: 9px × 14px, weight 700, Ink Muted. Hover brightens to Ink. Selected is Ink with a 2px Signal Blue underline. The tab pane is borderless and transparent.
 
+### Status Mark (signature)
+A 14px painted indicator in one 1.6px stroke: check (ok), cross (bad), bar-and-dot (warn), filled dot (busy), dash (pending / idle). It is never a Unicode glyph. It always sits beside words.
+
+### Run Conditions Panel (signature)
+"Điều kiện chạy" card at the top of Vận hành: a state Banner summary, then one row per *existing* check (mark · label · right-aligned elided detail, full backend text in the tooltip), then the caption "Chỉ là điều kiện phần mềm…". Preflight-only checks render as *pending*, never as passed. The summary reports a running task before anything else and never uses the word "an toàn".
+
+### Cycle Stepper (signature)
+Six rows (preflight + steps 1–5) in the status column: mark, numbered title (12px; pending rows are muted, the active row is Running Cyan 700, the failed row is fault text 700), a muted 11px sub-line, and a right-aligned mono step time. Titles follow the running direction (A → B or B → A).
+
+### Action Footer
+A Panel Graphite card with a Seam Strong border, 14 / 12px padding, pinned under the Vận hành scroll area. Holds Start (46px), RESET and the centered start hint.
+
+### Cell View and Camera View
+A segmented `sm` switch (Mô hình 3D | Camera) above a stacked view. The camera view paints frames letter-boxed on Console Black, with detection boxes in Running Cyan (2px) and a label tag (`class 0.91`). An empty source explains that vision is observer-only.
+
 ### Data: Log and History Table
-- **Log:** Console Black well, Seam border, 8px radius, mono 12px in Log Ink.
-- **Table:** Console Black with Panel Graphite alternating rows, Seam gridlines. Headers are Raised Graphite with 11px/700 Ink Muted text. Selection is Hover Graphite, so the text stays legible.
+- **Log:** Console Black well, Seam border, 8px radius, mono 12px in Log Ink. Each line is clock · level tag (LỖI / CHÚ Ý / XONG in that state's text color) · first line, plus a muted "(+n dòng)" for multi-line messages. A segmented "Tất cả | Cảnh báo && lỗi n" filter, plus Thu gọn / Mở rộng and Xóa.
+- **Table:** Console Black with Panel Graphite alternating rows, Seam gridlines. Headers are Raised Graphite with 11px/700 Ink Muted text. Selection is Hover Graphite, so the text stays legible. Columns fit the tab (no horizontal scroll), with the last column stretching. Time shows HH:MM:SS (full date in the tooltip), and the failed step shows "Bước n/5".
+- **Scrollbars and spin arrows** are themed: Seam Strong handles on a transparent track (vertical and horizontal), and SVG chevrons in `ui/assets/`.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** take every color from `kr810_gui/ui/theme.py` tokens and choose a look through `variant` / `size` / `state` properties or an `objectName`. New looks go in `STYLE_SHEET`, not in `setStyleSheet` calls on individual widgets.
 - **Do** use `set_state(widget, "ok" | "warn" | "bad" | "busy" | "idle")` for anything that reports status, and write the state in words.
+- **Do** derive any readiness or progress row from a check the application already performs; show checks that cannot be evaluated yet as *pending*.
+- **Do** escape `&` as `&&` in every button and segment label (Qt mnemonics).
 - **Do** keep exactly one solid-filled decisive action per card. Everything else in the card is neutral or ghost.
 - **Do** mark simulated or offline context in Hold Amber (the GIẢ LẬP OFFLINE chip) wherever results could be mistaken for the real cell.
 - **Do** set live machine values in the mono stack with a fixed number of decimals and an explicit sign.
 
 ### Don't:
 - **Don't** fill any button with Fault Red, and don't style DỪNG TÁC VỤ, ĐIỀU KHIỂN, or anything else to resemble an emergency stop.
-- **Don't** use color as the only carrier of state.
+- **Don't** use color as the only carrier of state, and don't use Unicode glyphs (● ■ ✓) as icons; use the painted Status Mark.
+- **Don't** claim the cell is safe or ready in any summary. Wording stays at "điều kiện phần mềm".
 - **Don't** add shadows, glows, gradients, or decorative color.
 - **Don't** move or hide the header actions, the status column, or the log to make room for something else.
-- **Don't** hard-code hex values outside `theme.py`. The 3D viewer's fallback message in `visualization/viewer.py` currently does this and should use the tokens.
+- **Don't** hard-code hex values outside `theme.py`. The 3D viewer fallback is styled through `QLabel#ViewerMessage` in the application style sheet.

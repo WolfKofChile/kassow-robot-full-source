@@ -60,6 +60,11 @@ class CopyConsistencyTests(unittest.TestCase):
         self.assertNotIn('"Áp dụng & lưu"', source)
         self.assertIn('"Áp dụng && lưu"', source)
 
+    def test_stop_jog_uses_the_stop_variant(self):
+        import kr810_gui.ui.main_window as main_window
+
+        self.assertIn('button("Dừng jog", "stop"', inspect.getsource(main_window))
+
     def test_teach_guide_step_chip_is_not_clipped(self):
         import kr810_gui.ui.teach_controls as teach_controls
 

@@ -311,7 +311,7 @@ class RobotGUI(QMainWindow):
             grid.addWidget(minus, row, col + 1)
             grid.addWidget(plus, row, col + 2)
         jog.addLayout(grid)
-        stop_jog = button("Dừng jog", "ghost", "sm")
+        stop_jog = button("Dừng jog", "stop", "sm")
         stop_jog.clicked.connect(self._stop_jog)
         jog.addWidget(stop_jog)
         jog.addWidget(
