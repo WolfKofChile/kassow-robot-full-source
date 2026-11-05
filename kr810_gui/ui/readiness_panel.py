@@ -4,7 +4,7 @@ Presentation only; it never calls the backend and never enables a button.
 """
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout
+from PySide6.QtWidgets import QGridLayout
 
 from .readiness import summarize
 from .theme import card, label, set_state

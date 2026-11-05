@@ -12,7 +12,6 @@ delegates: robot/process decisions stay in ``RosNode`` and application APIs.
 
 import os
 import threading
-import time
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal, Slot
@@ -28,7 +27,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QTabWidget,
-    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -50,6 +48,7 @@ from .process_controls import ProcessControls
 from .mqtt_panel import MqttPanel
 from .history_panel import HistoryPanel
 from .cell_view import CameraView, CellView
+from .log_panel import LogPanel
 from .widgets import ElidedLabel, StatusChip
 from .theme import STYLE_SHEET, button, card, chip, install_vietnamese_dialog_buttons, label
 from ..application.remote_commands import RemoteCommandHandler
@@ -399,6 +398,13 @@ class RobotGUI(QMainWindow):
         self._jog_button = None
         self.ros.stop_jog()
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        # Short screens give the log's height to the panels until the operator chooses.
+        panel = getattr(self, "log_panel", None)
+        if panel is not None and not panel.user_toggled:
+            panel.set_collapsed(self.height() < 800)
+
     def changeEvent(self, event):
         # Losing window focus while holding a jog button stops the jog.
         if event.type() == QEvent.ActivationChange and not self.isActiveWindow():
@@ -407,23 +413,10 @@ class RobotGUI(QMainWindow):
         super().changeEvent(event)
 
     def _build_log_card(self):
-        log_card, layout = card(None, spacing=4, margins=(12, 8, 12, 10))
-        top = QHBoxLayout()
-        top.addWidget(label("NHẬT KÝ", "CardTitle"))
-        top.addStretch(1)
-        clear_btn = button("Xóa", "ghost", "sm")
-        top.addWidget(clear_btn)
-        layout.addLayout(top)
-        self.log = QTextEdit()
-        self.log.setObjectName("Log")
-        self.log.setReadOnly(True)
-        self.log.document().setMaximumBlockCount(3000)
-        self.log.setMinimumHeight(90)
-        self.log.setMaximumHeight(140)
-        clear_btn.clicked.connect(self.log.clear)
-        layout.addWidget(self.log)
+        self.log_panel = LogPanel(self)
+        self.log = self.log_panel.view  # compatibility: the QTextEdit
         self._append_log("Giao diện sẵn sàng. Lệnh chuyển động bị khóa cho tới khi bật ĐIỀU KHIỂN.")
-        return log_card
+        return self.log_panel
 
     # ------------------------------------------------------------------
     # Thread-safe GUI slots
@@ -433,7 +426,7 @@ class RobotGUI(QMainWindow):
 
     @Slot(str)
     def _append_log(self, text):
-        self.log.append(f"{time.strftime('%H:%M:%S')}  {text}")
+        self.log_panel.add(text)
 
     @Slot(object)
     def update_joint_position(self, pos):

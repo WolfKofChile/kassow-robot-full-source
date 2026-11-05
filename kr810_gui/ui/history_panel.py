@@ -4,8 +4,10 @@ Read-only presentation. Data comes from ``ros.cycle_history(limit)``; this
 module never parses telemetry files itself and never commands the robot.
 """
 
+import os
 import time
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -18,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .progress import step_index
 from .theme import STATE_COLORS, button, card, label
 
 STATUS_TEXT = {
@@ -28,7 +31,23 @@ STATUS_TEXT = {
 }
 DIRECTION_TEXT = {"A_TO_B": "A → B", "B_TO_A": "B → A"}
 MODE_TEXT = {"manual": "Chạy ngay", "mqtt": "MQTT"}
-COLUMNS = ("Lúc", "Chiều", "Chế độ", "Kết quả", "Thời gian (s)", "Bước lỗi")
+COLUMNS = ("Lúc", "Chiều", "Chế độ", "Kết quả", "Giây", "Bước lỗi")
+
+
+def short_path(path):
+    """Show paths under the home directory as ``~/...``."""
+    text = str(path)
+    home = os.path.expanduser("~")
+    return "~" + text[len(home):] if text == home or text.startswith(home + os.sep) else text
+
+
+def failed_step_text(step):
+    index = step_index(step)
+    if index:
+        return f"Bước {index}/5"
+    if index == 0:
+        return "Preflight"
+    return str(step or "")
 
 
 def summarize_rows(rows):
@@ -82,15 +101,17 @@ class HistoryPanel(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setAlternatingRowColors(True)
         self.table.setWordWrap(False)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.table.setTextElideMode(Qt.ElideRight)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeToContents)
-        header.setStretchLastSection(True)
+        header.setSectionResizeMode(len(COLUMNS) - 1, QHeaderView.Stretch)
         self.table.setMinimumHeight(260)
         table_layout.addWidget(self.table)
 
         directory = getattr(self.ros, "telemetry_directory", lambda: None)()
         self.path_label = label(
-            f"Dữ liệu đo: {directory}" if directory else "Telemetry đang tắt (KR810_TELEMETRY_ENABLED=0).",
+            f"Dữ liệu đo: {short_path(directory)}" if directory else "Telemetry đang tắt (KR810_TELEMETRY_ENABLED=0).",
             "Hint",
             wrap=True,
         )
@@ -119,7 +140,8 @@ class HistoryPanel(QWidget):
         self.table.setRowCount(len(rows))
         for index, row in enumerate(rows):
             started = row.get("start_time")
-            when = time.strftime("%d/%m %H:%M:%S", time.localtime(started)) if started else "—"
+            when = time.strftime("%H:%M:%S", time.localtime(started)) if started else "—"
+            when_full = time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(started)) if started else ""
             status_text, state = STATUS_TEXT.get(row.get("status"), (str(row.get("status")), "idle"))
             duration = row.get("duration_s")
             values = (
@@ -128,10 +150,12 @@ class HistoryPanel(QWidget):
                 MODE_TEXT.get(row.get("mode"), row.get("mode", "")),
                 status_text,
                 "—" if duration is None else f"{float(duration):.1f}",
-                row.get("failed_step", "") or "",
+                failed_step_text(row.get("failed_step", "")),
             )
             for column, value in enumerate(values):
                 item = QTableWidgetItem(str(value))
+                if column == 0 and when_full:
+                    item.setToolTip(when_full)
                 if column == 3:
                     item.setForeground(QColor(STATE_COLORS[state][0]))
                 if column == 5 and row.get("reason"):

@@ -55,6 +55,26 @@ class HistoryPanelTests(unittest.TestCase):
         self.assertEqual(panel.success_value.text(), "67 %")
         self.assertIn("/tmp/telemetry", panel.path_label.text())
 
+    def test_table_fits_the_tab_and_names_failed_step(self):
+        from PySide6.QtCore import Qt
+
+        panel = HistoryPanel(Ros(ROWS))
+        panel.refresh()
+        self.assertEqual(panel.table.horizontalScrollBarPolicy(), Qt.ScrollBarAlwaysOff)
+        self.assertEqual(panel.table.item(1, 5).text(), "Bước 2/5")
+        self.assertRegex(panel.table.item(0, 0).text(), r"^\d\d:\d\d:\d\d$")
+        self.assertIn("/", panel.table.item(0, 0).toolTip())
+
+    def test_telemetry_path_under_home_is_shortened(self):
+        import os
+
+        class HomeRos(Ros):
+            def telemetry_directory(self):
+                return os.path.join(os.path.expanduser("~"), ".local/share/kr810_control/telemetry")
+
+        panel = HistoryPanel(HomeRos([]))
+        self.assertIn("~/.local/share/kr810_control/telemetry", panel.path_label.text())
+
     def test_backend_without_telemetry_is_tolerated(self):
         panel = HistoryPanel(object())
         panel.refresh()
