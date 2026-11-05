@@ -11,6 +11,9 @@ from dataclasses import dataclass
 _STEP_RE = re.compile(r"^STEP_([1-5])_")
 _LETTER_RE = re.compile(r"^STEP_([1-4])_[A-Z]+_([AB])(?:_|$)")
 PREFLIGHT_STATES = {"STARTING", "MQTT_ROBOT_TASK"}
+# Structured MQTT workflow event set by MqttWorkflow.on_done_published(False).
+COMPLETION_FAILED_EVENT = "CONVON_PUBLISH_FAILED"
+COMPLETION_TITLE = ("Gửi tín hiệu hoàn tất", "MQTT, chỉ sau khi robot hoàn tất")
 
 SUB_ACTIONS = (
     ("DESCEND", "MoveLinear xuống trạm"),
@@ -71,15 +74,36 @@ def _sub_action(state):
     return ""
 
 
+def _completion_row(status, motion_rows):
+    flow_state = str(status.get("mqtt_flow_state") or "").upper()
+    event = str(status.get("mqtt_flow_last_event") or "")
+    title, detail = COMPLETION_TITLE
+    if event == COMPLETION_FAILED_EVENT:
+        row_state = "bad"
+    elif flow_state == "DONE" and all(row.state == "ok" for row in motion_rows):
+        row_state = "ok"
+    else:
+        row_state = "pending"
+    return StepRow(6, title, row_state, detail)
+
+
 def cycle_progress(status, direction_hint="A_TO_B", last_index=None):
     status = status or {}
+    rows = _motion_progress(status, direction_hint, last_index)
+    if status.get("mqtt_flow_process"):
+        rows.append(_completion_row(status, rows))
+    return rows
+
+
+def _motion_progress(status, direction_hint, last_index):
     state = str(status.get("process_state") or "IDLE").upper()
     step = str(status.get("process_step") or "")
     letter_source = state if _LETTER_RE.match(state) else step
     titles = _titles(*_letters(letter_source, direction_hint))
 
     current, mark = None, None
-    if state == "DONE":
+    robot_completed = state == "ERROR" and status.get("mqtt_flow_last_event") == COMPLETION_FAILED_EVENT
+    if state == "DONE" or robot_completed:
         return [StepRow(i, t, "ok", d) for i, (t, d) in enumerate(titles)]
     if state in ("ERROR", "ABORTED"):
         current, mark = step_index(step), "bad"
@@ -114,12 +138,14 @@ PREFLIGHT_TEXT = {
 }
 
 
-def describe_process_error(state, step, error):
+def describe_process_error(state, step, error, flow_event=""):
     """Return ``(Vietnamese headline, raw backend text)`` for the status banner."""
     state = str(state or "").upper()
     step = str(step or "")
     error = str(error or "")
     raw = f"{step}: {error}" if step else error
+    if flow_event == COMPLETION_FAILED_EVENT:
+        return "Robot đã hoàn tất, nhưng gửi tín hiệu hoàn tất MQTT thất bại", raw
     if state == "ABORTED" and "abort" in error.lower():
         index = step_index(step)
         where = f" ở bước {index}/5" if index else ""

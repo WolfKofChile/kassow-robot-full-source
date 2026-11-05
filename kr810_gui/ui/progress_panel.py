@@ -21,7 +21,7 @@ class ProgressPanel(QWidget):
         self._grid.setVerticalSpacing(3)
         self._grid.setColumnStretch(1, 1)
         self._rows = []
-        for index in range(6):
+        for index in range(7):  # preflight + 5 steps + optional MQTT completion
             mark = StatusMark(parent=self)
             title = label("", "StepTitle", self)
             detail = ElidedLabel("", "StepDetail", self)
@@ -57,9 +57,12 @@ class ProgressPanel(QWidget):
             self._last_index = None
         durations = self._clock.durations(now)
         self._states = []
+        for position, widgets in enumerate(self._rows):
+            for widget in widgets:
+                widget.setVisible(position < len(rows))
         for row, (mark, title, detail, duration) in zip(rows, self._rows):
             mark.set_state(row.state)
-            title.setText(f"{row.index}. {row.title}" if row.index else row.title)
+            title.setText(f"{row.index}. {row.title}" if 1 <= row.index <= 5 else row.title)
             set_state(title, row.state)
             detail.set_full_text(row.detail)
             seconds = durations.get(row.index) if row.state != "pending" else None

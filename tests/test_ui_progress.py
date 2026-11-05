@@ -64,6 +64,37 @@ class CycleProgressTests(unittest.TestCase):
         self.assertEqual(states(cycle_progress({})), ["pending"] * 6)
 
 
+class CompletionPublishTests(unittest.TestCase):
+    FAILED = {"process_state": "ERROR", "process_step": "EXPORT robot completed",
+              "process_error": "Robot completed but CONVON publish failed",
+              "mqtt_flow_process": "export", "mqtt_flow_state": "ERROR",
+              "mqtt_flow_last_event": "CONVON_PUBLISH_FAILED"}
+
+    def test_robot_completed_but_publish_failed_keeps_motion_steps_done(self):
+        rows = cycle_progress(self.FAILED)
+        self.assertEqual(states(rows), ["ok"] * 6 + ["bad"])
+        self.assertEqual(rows[6].index, 6)
+        self.assertIn("hoàn tất", rows[6].title)
+
+    def test_mqtt_cycle_shows_completion_row_states(self):
+        running = cycle_progress({"process_state": "STEP_3_MOVEJOINT_B_PRIME", "mqtt_flow_process": "export",
+                                  "mqtt_flow_state": "ROBOT_TASK"})
+        self.assertEqual(states(running)[6], "pending")
+        done = cycle_progress({"process_state": "DONE", "mqtt_flow_process": "export", "mqtt_flow_state": "DONE"})
+        self.assertEqual(states(done), ["ok"] * 7)
+
+    def test_robot_only_cycle_has_six_rows(self):
+        self.assertEqual(len(cycle_progress({"process_state": "DONE", "mqtt_flow_process": ""})), 6)
+
+    def test_failed_publish_headline(self):
+        headline, raw = describe_process_error("ERROR", "EXPORT robot completed",
+                                               "Robot completed but CONVON publish failed",
+                                               flow_event="CONVON_PUBLISH_FAILED")
+        self.assertIn("Robot đã hoàn tất", headline)
+        self.assertIn("MQTT", headline)
+        self.assertIn("publish failed", raw)
+
+
 class ErrorTextTests(unittest.TestCase):
     def test_operator_abort_is_vietnamese_and_keeps_raw(self):
         headline, raw = describe_process_error("ABORTED", "STEP_2_DESCEND_A", "task aborted")
