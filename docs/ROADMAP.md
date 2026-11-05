@@ -117,5 +117,6 @@ Giai đoạn 2 và 3 không chạm vào điều khiển nên an toàn để làm
 | 3 | `Phase 3` | Telemetry JSONL, phân tích ISO 9283 / thời gian chu trình / độ trễ / độ tin cậy, CLI, tab Lịch sử | Offline (dữ liệu giả lập) |
 | 1 | `Phase 1` | Gate KORD liên tục, deadman jog (keep-alive + `isDown` + mất focus), gate tư thế xuất phát | Offline — **chờ T1–T5 trên robot** |
 | 4 | `Phase 4` | `EXPERIMENT_PLAN.md`, cập nhật APP_OVERVIEW / ARCHITECTURE / CONFIGURATION / MQTT_PROTOCOL / README / AGENTS | — |
+| UI | `feature/ui-control-room` (`b882830`…`10ae42c`) | Giao diện "Control Room Console" (chỉ tầng UI): vùng Bắt đầu/RESET ghim, bảng Điều kiện chạy (chỉ phản ánh kiểm tra có sẵn), tiến trình 5 bước, chip ROS 2 / KORD / MQTT / TP, nhật ký có mức độ + bộ lọc, Lịch sử gọn, khung Camera chuẩn bị cho YOLO (chỉ quan sát). Thiết kế: `DESIGN.md`, `PRODUCT.md`; kế hoạch: `docs/superpowers/plans/2026-11-05-control-room-ui.md` | Offline: 283 test; ảnh chụp 1120×680 / 1280×720 / 1500×900 trên cell giả lập — **chưa xem trên máy lab có VTK thật** |
 
 Còn mở: phản hồi gripper 3FG25, auth/ACL broker (giai đoạn 5, tùy chọn); chuỗi JSON interlock cũ vẫn giữ nhưng không dùng.

@@ -10,6 +10,14 @@
 
 **Spec:** `.impeccable/critique/2026-11-05T07-35-37Z__kr810-gui-ui.md` (critique), `DESIGN.md`, `PRODUCT.md`, user brief of 2026-11-05 (8 priorities + constraints).
 
+## Status (2026-11-05)
+
+**Implemented** on `feature/ui-control-room` (`156895b`…`10ae42c`), Tasks 1–7 complete. Offline suite 283 tests OK (`scripts/check_project.sh`). Impeccable critique 25/40 → 30/40. Final whole-branch review: no Critical; four findings fixed with regression tests. No change under `application/`, `robot/`, `kord/`, `mqtt/`, `tasks/`, `settings/`.
+
+Deviations from this plan (rulings): painted `StatusMark`/`StatusChip` replace text glyphs; run-conditions rows collapse when all pass; log auto-collapses below 800 px; stale joint feedback shows the start-pose row as *pending*; window-size checks are screenshot checks, not unit tests.
+
+Open (not done): 3D overlay of A/A'/B/B' and targets (needs VTK on the lab machine); Vietnamese text for backend reasons (backend change, needs approval); keyboard shortcuts; bundled Inter / JetBrains Mono fonts; full text of older multi-line log entries; raw step code in the history tooltip; DONE→ERROR stepper state.
+
 ## Global Constraints
 
 - Keep the PySide6 architecture: GUI delegates to `RobotApplication`; cross-thread updates only through Qt signals.
