@@ -4,10 +4,10 @@ Presentation only; it never calls the backend and never enables a button.
 """
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QGridLayout
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout
 
 from .readiness import summarize
-from .theme import card, label, set_state
+from .theme import button, card, label, set_state
 from .widgets import ElidedLabel, StatusMark
 
 
@@ -19,7 +19,17 @@ class ReadinessPanel:
         self.frame, layout = card(self.TITLE, parent, spacing=6)
         self.summary = label("Chưa đủ dữ liệu để đánh giá", "Banner", parent, wrap=True)
         set_state(self.summary, "idle")
-        layout.addWidget(self.summary)
+        summary_row = QHBoxLayout()
+        summary_row.setSpacing(6)
+        summary_row.addWidget(self.summary, 1)
+        self.details_button = button("Chi tiết", "ghost", "sm", parent=parent)
+        self.details_button.setToolTip("Hiện / ẩn từng điều kiện")
+        self.details_button.clicked.connect(self._toggle_details)
+        summary_row.addWidget(self.details_button)
+        layout.addLayout(summary_row)
+        # Rows collapse only while every evaluated row passes; any problem expands them.
+        self._operator_expanded = False
+        self._rows_hidden = False
         self._grid = QGridLayout()
         self._grid.setHorizontalSpacing(8)
         self._grid.setVerticalSpacing(5)
@@ -65,6 +75,23 @@ class ReadinessPanel:
         self.summary.setText(text)
         set_state(self.summary, state)
         self._states = {check.key: check.state for check in checks}
+        all_good = state == "ok"
+        self.details_button.setVisible(all_good)
+        self._set_rows_hidden(all_good and not self._operator_expanded, seen)
+
+    def _toggle_details(self):
+        self._operator_expanded = not self._operator_expanded
+        self._set_rows_hidden(not self._operator_expanded, set(self._states))
+
+    def _set_rows_hidden(self, hidden, keys):
+        self._rows_hidden = hidden
+        self.details_button.setText("Thu gọn" if not hidden else "Chi tiết")
+        for key, widgets in self._rows.items():
+            for widget in widgets:
+                widget.setVisible(not hidden and key in keys)
+
+    def rows_hidden(self):
+        return self._rows_hidden
 
     def row_states(self):
         return dict(getattr(self, "_states", {}))

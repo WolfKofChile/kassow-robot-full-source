@@ -200,7 +200,7 @@ class CustomMotionDialog(QDialog):
 
     def _set_ready_badge(self, key, ready=True):
         badge = self.status_labels[key]
-        badge.setText("✓ sẵn sàng" if ready else "chưa có")
+        badge.setText("đã dạy" if ready else "chưa có")
         set_state(badge, "ok" if ready else "warn")
 
     def _state_attrs(self, key):

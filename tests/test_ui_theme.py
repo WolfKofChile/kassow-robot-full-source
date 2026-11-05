@@ -65,6 +65,13 @@ class CopyConsistencyTests(unittest.TestCase):
 
         self.assertIn('button("Dừng jog", "stop"', inspect.getsource(main_window))
 
+    def test_no_glyph_icons_in_state_widgets(self):
+        import kr810_gui.ui.mqtt_panel as mqtt_panel
+        import kr810_gui.ui.teach_controls as teach_controls
+
+        self.assertNotIn("●  Đã kết nối", inspect.getsource(mqtt_panel))
+        self.assertNotIn('"✓ sẵn sàng"', inspect.getsource(teach_controls))
+
     def test_teach_guide_step_chip_is_not_clipped(self):
         import kr810_gui.ui.teach_controls as teach_controls
 

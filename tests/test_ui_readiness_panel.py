@@ -95,3 +95,33 @@ class ReadinessPanelTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReadinessCompactTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.qt_app = QApplication.instance() or QApplication([])
+
+    def _checks(self, start_ok):
+        from kr810_gui.ui.readiness import evaluate_readiness
+        status = {"app_enabled": True, "system_state_age": 0.1, "kord_live": True, "process_state": "IDLE"}
+        points = {"A": True, "A'": True, "B": True, "B'": True}
+        geometry = {"A": (True, ""), "B": (True, "")}
+        return evaluate_readiness(status, points, geometry, (start_ok, ""), "robot")
+
+    def test_all_ok_collapses_rows_but_any_problem_expands_them(self):
+        from kr810_gui.ui.readiness_panel import ReadinessPanel
+        panel = ReadinessPanel()
+        panel.render(self._checks(True))
+        self.assertTrue(panel.rows_hidden())
+        panel.render(self._checks(False))
+        self.assertFalse(panel.rows_hidden())
+
+    def test_operator_can_open_details_when_all_ok(self):
+        from kr810_gui.ui.readiness_panel import ReadinessPanel
+        panel = ReadinessPanel()
+        panel.render(self._checks(True))
+        panel.details_button.click()
+        self.assertFalse(panel.rows_hidden())
+        panel.render(self._checks(True))
+        self.assertFalse(panel.rows_hidden())

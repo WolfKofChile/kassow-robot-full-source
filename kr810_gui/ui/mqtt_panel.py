@@ -19,7 +19,8 @@ from PySide6.QtWidgets import (
 from ..mqtt.flow_config import default_flow_config
 from ..settings.mqtt import MQTT_HOST, MQTT_PORT, MQTT_PREFIX
 from .status_panel import process_is_busy
-from .theme import button, card, chip, label, set_state
+from .theme import button, card, label, set_state
+from .widgets import StatusChip
 
 
 class MqttPanel(QWidget):
@@ -35,7 +36,8 @@ class MqttPanel(QWidget):
         # --- Connection ----------------------------------------------------
         conn_card, conn = card("Kết nối broker")
         row = QHBoxLayout()
-        self.conn_chip = chip("Mất kết nối", "bad")
+        self.conn_chip = StatusChip("Broker")
+        self.conn_chip.set_value("Mất kết nối", "bad")
         row.addWidget(self.conn_chip)
         row.addStretch(1)
         conn.addLayout(row)
@@ -202,8 +204,7 @@ class MqttPanel(QWidget):
 
     def render_status(self, status):
         connected = bool(status.get("mqtt_connected"))
-        self.conn_chip.setText("●  Đã kết nối" if connected else "●  Mất kết nối")
-        set_state(self.conn_chip, "ok" if connected else "bad")
+        self.conn_chip.set_value("Đã kết nối" if connected else "Mất kết nối", "ok" if connected else "bad")
         locked = process_is_busy(status)
         if locked != self._locked:
             self._locked = locked
