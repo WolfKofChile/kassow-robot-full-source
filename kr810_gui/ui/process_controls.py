@@ -171,6 +171,7 @@ class ProcessControls:
 
     def _set_direction(self, key):
         self.direction = key
+        self.gui.progress_direction_hint = key
         self._refresh_texts()
         self.render_readiness(self._last_status, force=True)
 

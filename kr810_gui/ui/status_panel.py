@@ -8,6 +8,8 @@ guarded) so panels can be built independently.
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 
+from .progress import describe_process_error
+from .progress_panel import ProgressPanel
 from .theme import card, divider, label, set_state
 
 
@@ -71,13 +73,14 @@ def build_status_panel(owner, custom_speed):
     owner.status_process.setAlignment(Qt.AlignCenter)
     set_state(owner.status_process, "idle")
     owner.status_process_step = label("Chưa có tác vụ", "Muted", wrap=True)
-    owner.status_process_raw = label("IDLE", "Hint")
     owner.status_banner = label("", "Banner", wrap=True)
     owner.status_banner.hide()
+    owner.progress_panel = ProgressPanel()
     process_layout.addWidget(owner.status_process)
     process_layout.addWidget(owner.status_process_step)
     process_layout.addWidget(owner.status_banner)
-    process_layout.addWidget(owner.status_process_raw)
+    process_layout.addWidget(divider())
+    process_layout.addWidget(owner.progress_panel)
     layout.addWidget(process_card)
 
     # --- Joints ----------------------------------------------------------
@@ -164,20 +167,32 @@ def _render_process(owner, status):
     error = str(status.get("process_error", "") or "")
     text, chip_state = process_display(state)
     owner.status_process.setText(text)
+    owner.status_process.setToolTip(f"Trạng thái nội bộ: {state.upper()}")
     set_state(owner.status_process, chip_state)
     elapsed = float(status.get("process_elapsed_sec") or 0.0)
-    owner.status_process_step.setText(step or "Chưa có tác vụ")
-    raw = state.upper()
-    if elapsed > 0.0 and state.upper() not in SETTLED_STATES:
-        raw += f"  ·  {elapsed:.0f}s"
-    owner.status_process_raw.setText(raw)
+    upper = state.upper()
+    if upper in IDLE_STATES:
+        line = "Chưa có tác vụ"
+    elif upper in SETTLED_STATES:
+        line = f"Tổng thời gian {elapsed:.1f} s" if elapsed > 0.0 else ""
+    elif upper in WAITING_STATES:
+        line = "Robot đứng yên cho tới khi nhận tín hiệu kích hoạt"
+    else:
+        line = f"Đã chạy {elapsed:.0f} s" if elapsed > 0.0 else "Đang bắt đầu…"
+    owner.status_process_step.setText(line)
+    owner.status_process_step.setToolTip(step)
+    if hasattr(owner, "progress_panel"):
+        owner.progress_panel.render(status, getattr(owner, "progress_direction_hint", "A_TO_B"))
     if hasattr(owner, "status_banner"):
         if error:
-            owner.status_banner.setText(error)
-            set_state(owner.status_banner, "bad")
+            headline, raw = describe_process_error(upper, step, error)
+            owner.status_banner.setText(headline)
+            owner.status_banner.setToolTip(raw)
+            set_state(owner.status_banner, chip_state if chip_state in ("bad", "warn") else "bad")
             owner.status_banner.show()
         elif getattr(owner, "_completed_text", ""):
-            owner.status_banner.setText(f"✓  {owner._completed_text}")
+            owner.status_banner.setText(f"Hoàn tất: {owner._completed_text.removeprefix('Hoàn tất: ')}")
+            owner.status_banner.setToolTip("")
             set_state(owner.status_banner, "ok")
             owner.status_banner.show()
         else:

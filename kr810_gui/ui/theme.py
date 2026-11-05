@@ -81,6 +81,13 @@ QLabel#RowLabel {{ color: {TEXT}; font-size: 12px; }}
 QLabel#RowDetail {{ color: {TEXT_MUTED}; font-size: 12px; }}
 QLabel#RowDetail[state="bad"] {{ color: #fca5a5; }}
 QLabel#RowDetail[state="warn"] {{ color: #fcd34d; }}
+QLabel#StepTitle {{ color: {TEXT}; font-size: 12px; font-weight: 600; }}
+QLabel#StepTitle[state="pending"] {{ color: {TEXT_MUTED}; font-weight: 400; }}
+QLabel#StepTitle[state="busy"] {{ color: #67e8f9; font-weight: 700; }}
+QLabel#StepTitle[state="bad"] {{ color: #fca5a5; font-weight: 700; }}
+QLabel#StepTitle[state="warn"] {{ color: #fcd34d; font-weight: 700; }}
+QLabel#StepDetail {{ color: {TEXT_MUTED}; font-size: 11px; padding-left: 0; }}
+QLabel#StepTime {{ font-family: {MONO_STACK}; color: {TEXT_MUTED}; font-size: 11px; }}
 QLabel#Caption {{ color: {TEXT_MUTED}; font-size: 11px; }}
 QLabel#Value {{ font-family: {MONO_STACK}; font-size: 13px; font-weight: 600; }}
 QLabel#BigValue {{ font-family: {MONO_STACK}; font-size: 15px; font-weight: 700; }}
