@@ -10,7 +10,7 @@ Display only: no vision value reaches the robot or the application.
 """
 
 import numpy as np
-from PySide6.QtCore import QObject, Signal, Slot
+from PySide6.QtCore import QObject, Qt, Signal, Slot
 from PySide6.QtGui import QImage
 
 from ..vision.detectors import DetectorUnavailable, make_detector
@@ -69,12 +69,12 @@ def overlay_text(snapshot):
 
 
 class VisionBridge(QObject):
-    """Thread-safe hand-off: ``submit`` may be called from any thread."""
+    """Thread-safe hand-off: ``submit((token, snapshot))`` may be called from any thread."""
 
     snapshot_ready = Signal(object)
 
-    def submit(self, snapshot):
-        self.snapshot_ready.emit(snapshot)
+    def submit(self, item):
+        self.snapshot_ready.emit(item)
 
 
 class VisionController(QObject):
@@ -85,8 +85,11 @@ class VisionController(QObject):
         self._set_chip = set_chip or (lambda _item: None)
         self._log = log or (lambda _text: None)
         self.bridge = VisionBridge(self)
-        self.bridge.snapshot_ready.connect(self._apply)
+        # Always queued: snapshots keep their order even when "stopped" is
+        # published on the GUI thread while worker snapshots are in flight.
+        self.bridge.snapshot_ready.connect(self._apply, Qt.QueuedConnection)
         self.pipeline = None
+        self.current_token = 0
         self.last_snapshot = None
 
     @property
@@ -105,7 +108,11 @@ class VisionController(QObject):
             self._set_chip(("Lỗi", "bad", str(exc)))
             self._log(f"Vision: không khởi động — {exc}")
             return False
-        self.pipeline = VisionPipeline(source, detector, self.bridge.submit, ui_fps=config.ui_fps)
+        self.current_token += 1
+        token = self.current_token
+        self.pipeline = VisionPipeline(
+            source, detector, lambda snapshot: self.bridge.submit((token, snapshot)), ui_fps=config.ui_fps
+        )
         self.pipeline.start()
         self._set_chip(("Đang mở…", "busy", f"Nguồn: {source.source_id} · detector: {detector.name}"))
         self._log(f"Vision (chỉ quan sát): {source.source_id} · detector {detector.name}")
@@ -116,7 +123,10 @@ class VisionController(QObject):
             self.pipeline.stop()
 
     @Slot(object)
-    def _apply(self, snapshot):
+    def _apply(self, item):
+        token, snapshot = item
+        if token != self.current_token:
+            return  # from a previous pipeline: never overwrite the current state
         self.last_snapshot = snapshot
         if snapshot.frame is not None:
             self.camera_view.set_frame(bgr_to_qimage(snapshot.frame.image))

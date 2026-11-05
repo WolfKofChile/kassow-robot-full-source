@@ -9,6 +9,7 @@ YOLO runtimes (Ultralytics, ONNX Runtime) are never imported in the ROS/app
 environment; they run in a separate virtualenv (see docs/VISION.md).
 """
 
+import math
 import os
 from dataclasses import dataclass
 from typing import Mapping, Tuple
@@ -56,6 +57,8 @@ def _float(env, key, default, low, high, low_inclusive=False):
         value = float(raw)
     except ValueError:
         raise ValueError(f"{key} must be a number, got {raw!r}") from None
+    if not math.isfinite(value):
+        raise ValueError(f"{key} must be a finite number, got {raw!r}")
     too_low = value < low if low_inclusive else value <= low
     if too_low or value > high:
         bound = "[" if low_inclusive else "("

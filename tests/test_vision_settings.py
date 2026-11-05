@@ -52,6 +52,9 @@ class VisionSettingsTests(unittest.TestCase):
             {"KR810_VISION_CLASSES": "box,,cup"},
             {"KR810_VISION_DETECTOR": "magic"},
             {"KR810_VISION_ALLOW_USB": "maybe"},
+            {"KR810_VISION_CAPTURE_FPS": "nan"},
+            {"KR810_VISION_UI_FPS": "inf"},
+            {"KR810_VISION_CONFIDENCE": "nan"},
         )
         for env in bad:
             with self.subTest(env=env):

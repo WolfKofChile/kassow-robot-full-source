@@ -71,6 +71,20 @@ class ControllerTests(unittest.TestCase):
         pump(lambda: self.chips[-1][0] == "Dừng")
         self.assertEqual(self.chips[-1][0], "Dừng")
 
+    def test_snapshots_from_a_previous_pipeline_are_ignored(self):
+        from kr810_gui.vision.types import VisionSnapshot
+        config = load_vision_config({"KR810_VISION_SOURCE": "synthetic", "KR810_VISION_DETECTOR": "simulated"})
+        self.assertTrue(self.controller.start(config))
+        old_token = self.controller.current_token
+        self.controller.stop()
+        self.assertTrue(self.controller.start(config))
+        before = self.controller.last_snapshot
+        stale = VisionSnapshot(state="running", detector="old", source_id="old", fps=99.0)
+        self.controller.bridge.submit((old_token, stale))
+        QCoreApplication.processEvents()
+        self.assertIsNot(self.controller.last_snapshot, stale)
+        self.assertIs(self.controller.last_snapshot, before)
+
     def test_v2_detector_is_reported_not_raised(self):
         config = load_vision_config({"KR810_VISION_SOURCE": "synthetic", "KR810_VISION_DETECTOR": "ultralytics"})
         self.assertFalse(self.controller.start(config))
@@ -110,9 +124,10 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(env["KR810_VISION_SOURCE"], "synthetic")
         self.assertEqual(env["KR810_VISION_DETECTOR"], "simulated")
         self.assertEqual(env["KR810_VISION_ALLOW_USB"], "0")  # the offline launcher never opens a camera
-        untouched = {}
-        apply_vision_args(parse_args([]), untouched)
-        self.assertEqual(untouched, {})
+        inherited = {"KR810_VISION_SOURCE": "usb:0", "KR810_VISION_ALLOW_USB": "1"}
+        apply_vision_args(parse_args([]), inherited)  # offline without --vision: vision off, never a camera
+        self.assertEqual(inherited["KR810_VISION_SOURCE"], "")
+        self.assertEqual(inherited["KR810_VISION_ALLOW_USB"], "0")
         with self.assertRaises(SystemExit):
             parse_args(["--vision", "usb:0"])
 

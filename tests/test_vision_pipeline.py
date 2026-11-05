@@ -196,5 +196,90 @@ class PipelineTests(unittest.TestCase):
         self.assertGreaterEqual(pipeline.stats()["callback_errors"], 1)
 
 
+class OwnershipSource(FakeSource):
+    """Records which thread closes it and whether close() raced a read()."""
+
+    def __init__(self, block_read=None, block_open=None):
+        super().__init__(fps=100.0, block=block_read)
+        self.block_open = block_open
+        self.in_read = False
+        self.closed_during_read = False
+        self.closed_by = None
+        self.opened = False
+
+    def open(self):
+        if self.block_open is not None:
+            self.block_open.wait(5.0)
+        self.opened = True
+
+    def read(self):
+        self.in_read = True
+        try:
+            return super().read()
+        finally:
+            self.in_read = False
+
+    def close(self):
+        self.closed_during_read = self.closed_during_read or self.in_read
+        self.closed_by = threading.current_thread().name
+        self.closed = True
+
+
+class ResourceOwnershipTests(unittest.TestCase):
+    def test_source_is_closed_by_its_own_thread_never_mid_read(self):
+        block = threading.Event()
+        source = OwnershipSource(block_read=block)
+        pipeline = VisionPipeline(source, NullDetector(), Collector())
+        pipeline.start()
+        time.sleep(0.05)
+        pipeline.stop(timeout=0.2)  # capture thread is stuck inside read()
+        self.assertFalse(source.closed_during_read)
+        block.set()
+        self.assertTrue(wait_for(lambda: source.closed))
+        self.assertEqual(source.closed_by, "vision-capture")
+        self.assertFalse(source.closed_during_read)
+
+    def test_source_opened_after_stop_is_still_closed(self):
+        gate = threading.Event()
+        source = OwnershipSource(block_open=gate)
+        pipeline = VisionPipeline(source, NullDetector(), Collector())
+        pipeline.start()
+        pipeline.stop(timeout=0.1)  # open() still blocking
+        gate.set()
+        self.assertTrue(wait_for(lambda: source.opened and source.closed))
+
+    def test_detector_failure_also_stops_capture(self):
+        source = OwnershipSource()
+        sink = Collector()
+        pipeline = VisionPipeline(source, SlowDetector(0.0, fail=True), sink)
+        pipeline.start()
+        self.assertTrue(wait_for(lambda: "error" in sink.states()))
+        self.assertTrue(wait_for(lambda: not pipeline.stats()["alive"]))
+        self.assertTrue(source.closed)
+        pipeline.stop()
+
+    def test_start_after_stop_is_refused(self):
+        pipeline = VisionPipeline(FakeSource(), NullDetector(), Collector())
+        pipeline.start()
+        pipeline.stop()
+        with self.assertRaises(RuntimeError):
+            pipeline.start()
+        never_started = VisionPipeline(FakeSource(), NullDetector(), Collector())
+        never_started.stop()
+        with self.assertRaises(RuntimeError):
+            never_started.start()
+
+    def test_no_running_snapshot_after_stopped(self):
+        sink = Collector()
+        pipeline = VisionPipeline(FakeSource(fps=200.0), SlowDetector(0.02), sink, ui_fps=0)
+        pipeline.start()
+        time.sleep(0.15)
+        pipeline.stop(timeout=0.01)
+        time.sleep(0.15)
+        states = sink.states()
+        self.assertEqual(states[-1], "stopped")
+        self.assertEqual(states.count("stopped"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

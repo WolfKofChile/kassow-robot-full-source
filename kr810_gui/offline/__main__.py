@@ -36,12 +36,17 @@ def _offline_vision_source(value):
 
 
 def apply_vision_args(args, environ):
-    """Translate --vision/--detector into KR810_VISION_* (before settings import)."""
+    """Translate --vision/--detector into KR810_VISION_* (before settings import).
+
+    The offline launcher never opens a camera: without --vision, vision is off
+    even if KR810_VISION_* were inherited from the shell or .env.local.
+    """
+    environ["KR810_VISION_ALLOW_USB"] = "0"
     if not args.vision:
+        environ["KR810_VISION_SOURCE"] = ""
         return
     environ["KR810_VISION_SOURCE"] = args.vision
     environ["KR810_VISION_DETECTOR"] = args.detector
-    environ["KR810_VISION_ALLOW_USB"] = "0"
 
 
 def main(argv=None):

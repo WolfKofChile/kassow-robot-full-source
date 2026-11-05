@@ -10,9 +10,16 @@ Two daemon threads:
   frames are rate-limited to ``ui_fps``; terminal states (ended, error,
   stopped) are always published.
 
-``on_snapshot`` is called on the inference thread. A GUI must hand the
-snapshot to its own thread (see ``ui/vision_bridge.py``). The pipeline only
-observes: it has no access to the robot or the application.
+``on_snapshot`` is called on the inference thread (and once with "stopped"
+on the thread calling ``stop()``). A GUI must hand the snapshot to its own
+thread through a queued signal (see ``ui/vision_bridge.py``).
+
+Resource ownership: the capture thread alone opens and closes the source,
+and the inference thread alone loads and closes the detector, so a blocking
+``read()`` is never raced by ``close()`` (``cv2.VideoCapture`` is not
+thread-safe). ``stop()`` only signals, waits a bounded time and closes the
+resources of threads that never ran. The pipeline only observes: it has no
+access to the robot or the application.
 """
 
 import threading
@@ -97,35 +104,45 @@ class VisionPipeline:
         return stats
 
     def start(self):
+        """Start once; a stopped pipeline cannot be restarted (build a new one)."""
         with self._lock:
-            if self._threads:
-                raise RuntimeError("pipeline already started")
+            if self._threads or self._stop.is_set():
+                raise RuntimeError("pipeline already started or stopped; create a new pipeline")
             self._state = "running"
-        self._threads = [
-            threading.Thread(target=self._capture_loop, name="vision-capture", daemon=True),
-            threading.Thread(target=self._inference_loop, name="vision-inference", daemon=True),
-        ]
-        for thread in self._threads:
+            self._threads = [
+                threading.Thread(target=self._capture_loop, name="vision-capture", daemon=True),
+                threading.Thread(target=self._inference_loop, name="vision-inference", daemon=True),
+            ]
+            threads = list(self._threads)
+        for thread in threads:
             thread.start()
 
     def stop(self, timeout=2.0):
         """Stop both threads (bounded wait), release resources, publish 'stopped' once."""
-        self._stop.set()
+        with self._lock:
+            self._stop.set()
+            threads = list(self._threads)
         self._slot.close()
         deadline = time.monotonic() + max(0.0, float(timeout))
-        for thread in self._threads:
+        for thread in threads:
             thread.join(max(0.0, deadline - time.monotonic()))
         with self._lock:
             if self._stopped_published:
                 return
             self._stopped_published = True
             self._state = "stopped"
-        for closer in (self.source.close, self.detector.close):
-            try:
-                closer()
-            except Exception:
-                pass
+        if not threads:  # never started: nobody else owns the resources
+            self._close_quietly(self.source.close)
+            self._close_quietly(self.detector.close)
+        # Threads still blocked (e.g. inside a camera read) close their own resource when they return.
         self._publish(self._snapshot("stopped", message="Đã dừng"), force=True)
+
+    @staticmethod
+    def _close_quietly(closer):
+        try:
+            closer()
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------
     def _snapshot(self, state, frame=None, detections=(), inference_ms=0.0, message=""):
@@ -148,6 +165,10 @@ class VisionPipeline:
         )
 
     def _publish(self, snapshot, force=False):
+        if not force:
+            with self._lock:
+                if self._stopped_published or self._terminal_published:
+                    return  # nothing may follow a terminal snapshot
         now = snapshot.published_at
         if not force and self._last_publish is not None and now - self._last_publish < self._ui_period:
             return
@@ -166,9 +187,18 @@ class VisionPipeline:
                 return
             self._terminal_published = True
             self._state = state
+        # A terminal state ends both threads: e.g. a failed detector must not leave the camera running.
+        self._stop.set()
+        self._slot.close()
         self._publish(self._snapshot(state, message=message), force=True)
 
     def _capture_loop(self):
+        try:
+            self._capture_frames()
+        finally:
+            self._close_quietly(self.source.close)  # owner thread closes, never mid-read
+
+    def _capture_frames(self):
         try:
             self.source.open()
         except Exception as exc:
@@ -199,6 +229,12 @@ class VisionPipeline:
                     next_due = time.monotonic()  # fell behind: do not try to catch up
 
     def _inference_loop(self):
+        try:
+            self._run_inference()
+        finally:
+            self._close_quietly(self.detector.close)
+
+    def _run_inference(self):
         try:
             self.detector.load()
         except Exception as exc:
