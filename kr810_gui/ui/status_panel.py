@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 from .connection import connection_chips
 from .progress import describe_process_error
 from .progress_panel import ProgressPanel
-from .theme import card, divider, label, set_state
+from .theme import card, divider, label, repolish, set_state
 
 
 IDLE_STATES = {"IDLE"}
@@ -118,15 +118,9 @@ def build_status_panel(owner, custom_speed):
     tcp_layout.addWidget(divider())
 
     owner.status_source = label("Phản hồi khớp: —", "Muted", wrap=True)
-    owner.status_master_speed = label("Master Speed (TP): —", "Muted")
     owner.status_speed = label(f"Tốc độ MoveJoint: {custom_speed:.1f} deg/s", "Muted")
-    owner.status_mode = label("Chế độ robot: —", "Muted", wrap=True)
-    for widget in (
-        owner.status_source,
-        owner.status_master_speed,
-        owner.status_speed,
-        owner.status_mode,
-    ):
+    # Master Speed and robot mode moved to the header TP / ROS 2 chips.
+    for widget in (owner.status_source, owner.status_speed):
         tcp_layout.addWidget(widget)
     layout.addWidget(tcp_card)
     layout.addStretch(1)
@@ -155,6 +149,8 @@ def _render_header(owner, status):
 
 
 def _render_process(owner, status):
+    if not hasattr(owner, "status_process"):
+        return
     state = str(status.get("process_state", "IDLE"))
     step = str(status.get("process_step", "") or "")
     error = str(status.get("process_error", "") or "")
@@ -200,6 +196,17 @@ def _render_operation(owner, status):
     state = str(status.get("process_state", "IDLE")).upper()
     needs_reset = state in FAULT_STATES or state in STOPPING_STATES
     owner.start_button.setEnabled(enabled and not busy and not needs_reset)
+    reset_button = getattr(owner, "reset_button", None)
+    if reset_button is not None:
+        # After an error/abort, RESET takes the start button's place and weight.
+        variant, size = ("reset", "lg") if needs_reset else ("ghost", "sm")
+        if reset_button.property("variant") != variant:
+            reset_button.setProperty("variant", variant)
+            reset_button.setProperty("size", size)
+            reset_button.setMinimumHeight(46 if needs_reset else 0)
+            reset_button.setText("RESET tác vụ  ·  xác nhận lỗi / dừng" if needs_reset else "RESET tác vụ")
+            repolish(reset_button)
+        owner.start_button.setVisible(not needs_reset)
     if hasattr(owner, "start_hint"):
         if not enabled:
             hint = "Bật ĐIỀU KHIỂN ở góc trên bên phải để bắt đầu."
@@ -245,18 +252,12 @@ def _render_mqtt_panel(owner, status):
 
 
 def _render_details(owner, status):
+    if not hasattr(owner, "status_source"):
+        return
     source = status.get("joint_source", "—")
     joint_age = status.get("joint_feedback_age")
     live = joint_age is not None and float(joint_age) < 0.35
-    owner.status_source.setText(f"Phản hồi khớp: {source} · {'LIVE' if live else 'TRỄ'}")
-    master_speed = status.get("master_speed_pct")
-    owner.status_master_speed.setText(
-        "Master Speed (TP): —" if master_speed is None
-        else f"Master Speed (TP): {float(master_speed):.0f}%"
-    )
-    owner.status_mode.setText(
-        f"Chế độ robot: {status.get('robot_mode', '—')} · {status.get('robot_state', '—')}"
-    )
+    owner.status_source.setText(f"Phản hồi khớp: {source} · {'live' if live else 'trễ'}")
     tcp = status.get("tcp_pos") or []
     if len(tcp) >= 3:
         for widget, value in zip(owner.status_tcp_values, tcp[:3]):

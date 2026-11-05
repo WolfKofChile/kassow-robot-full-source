@@ -94,6 +94,9 @@ class ElidedLabel(QLabel):
         self.setToolTip(tooltip if tooltip else self._full)
         self._elide()
 
+    def setText(self, text):  # noqa: N802 - Qt naming
+        self.set_full_text(text)
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self._elide()
@@ -112,8 +115,8 @@ class StatusChip(QFrame):
         self.setObjectName("StatusChip")
         self._title = str(title)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(9, 4, 11, 4)
-        layout.setSpacing(6)
+        layout.setContentsMargins(8, 4, 10, 4)
+        layout.setSpacing(5)
         self.mark = StatusMark("idle", 12, self)
         self._label = QLabel(self)
         self._label.setObjectName("StatusChipText")

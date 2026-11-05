@@ -49,7 +49,8 @@ from .status_panel import build_status_panel, render_joint_positions, render_sta
 from .process_controls import ProcessControls
 from .mqtt_panel import MqttPanel
 from .history_panel import HistoryPanel
-from .widgets import StatusChip
+from .cell_view import CameraView, CellView
+from .widgets import ElidedLabel, StatusChip
 from .theme import STYLE_SHEET, button, card, chip, install_vietnamese_dialog_buttons, label
 from ..application.remote_commands import RemoteCommandHandler
 
@@ -143,7 +144,10 @@ class RobotGUI(QMainWindow):
 
         body = QHBoxLayout()
         body.setSpacing(10)
-        body.addWidget(build_status_panel(self, self.custom_speed), 0)
+        status_scroll = _scroll(build_status_panel(self, self.custom_speed))
+        status_scroll.setMinimumWidth(262)
+        status_scroll.setMaximumWidth(312)
+        body.addWidget(status_scroll, 0)
         body.addWidget(self._build_model_card(), 1)
         body.addWidget(self._build_tabs(), 0)
         root.addLayout(body, 1)
@@ -154,14 +158,14 @@ class RobotGUI(QMainWindow):
         header, layout = card(None, margins=(16, 10, 12, 10))
         header.setObjectName("Header")
         row = QHBoxLayout()
-        row.setSpacing(10)
+        row.setSpacing(6)
 
         titles = QVBoxLayout()
         titles.setSpacing(0)
         titles.addWidget(label("KR810 Control", "AppTitle"))
-        titles.addWidget(label("Kassow KR810 · OnRobot 3FG25 · Pick & Place A ↔ B", "AppSubtitle"))
-        row.addLayout(titles)
-        row.addSpacing(18)
+        titles.addWidget(ElidedLabel("Kassow KR810 · OnRobot 3FG25 · Pick & Place A ↔ B", "AppSubtitle"))
+        row.addLayout(titles, 1)
+        row.addSpacing(12)
 
         self.chip_ros = StatusChip("ROS 2")
         self.chip_kord = StatusChip("KORD")
@@ -191,7 +195,7 @@ class RobotGUI(QMainWindow):
         abort_column = QVBoxLayout()
         abort_column.setSpacing(2)
         self.abort_button = button("DỪNG TÁC VỤ", "warning", "lg")
-        self.abort_button.setMinimumWidth(170)
+        self.abort_button.setMinimumWidth(144)
         self.abort_button.setToolTip(
             "Chặn mọi bước tiếp theo của tác vụ và dừng jog.\n"
             "KHÔNG phải dừng khẩn cấp — dùng nút E-STOP của robot khi nguy hiểm."
@@ -206,10 +210,15 @@ class RobotGUI(QMainWindow):
         return header
 
     def _build_model_card(self):
-        model_card, layout = card("Mô hình 3D", spacing=6)
-        self.model_viewer = RobotModelWidget(self)
-        layout.addWidget(self.model_viewer, 1)
+        model_card, layout = card("Khung cảnh trạm", spacing=8)
+        self.cell_view = CellView(model_card)
 
+        model_page = QWidget()
+        page = QVBoxLayout(model_page)
+        page.setContentsMargins(0, 0, 0, 0)
+        page.setSpacing(6)
+        self.model_viewer = RobotModelWidget(self)
+        page.addWidget(self.model_viewer, 1)
         toolbar = QHBoxLayout()
         toolbar.setSpacing(6)
         for text, callback in (
@@ -221,23 +230,30 @@ class RobotGUI(QMainWindow):
             btn = button(text, "ghost", "sm")
             btn.clicked.connect(callback)
             toolbar.addWidget(btn)
-        self.live_3d_check = QCheckBox("Cập nhật trực tiếp")
+        self.live_3d_check = QCheckBox("Trực tiếp")
+        self.live_3d_check.setToolTip("Cập nhật mô hình 3D theo vị trí khớp thực tế")
         self.live_3d_check.setChecked(True)
         self.live_3d_check.toggled.connect(self.model_viewer.set_live_enabled)
         toolbar.addSpacing(8)
         toolbar.addWidget(self.live_3d_check)
-        toolbar.addStretch(1)
-        self.model_path_label = label("Đang chuẩn bị mô hình…", "Hint")
+        self.model_path_label = ElidedLabel("Đang chuẩn bị mô hình…", "Hint")
         self.model_path_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        toolbar.addWidget(self.model_path_label)
-        layout.addLayout(toolbar)
+        toolbar.addWidget(self.model_path_label, 1)
+        page.addLayout(toolbar)
+
+        # Camera + YOLO slot: presentation only until a vision source is integrated.
+        self.camera_view = CameraView()
+        self.cell_view.add_view("model", "Mô hình 3D", model_page)
+        self.cell_view.add_view("camera", "Camera", self.camera_view)
+        layout.addWidget(self.cell_view, 1)
         return model_card
 
     def _build_tabs(self):
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
         self.tabs.setFixedWidth(392)
-        self.tabs.addTab(_scroll(self.process_controls.build_panel()), "Vận hành")
+        # The operation tab scrolls internally and pins its action footer.
+        self.tabs.addTab(self.process_controls.build_panel(), "Vận hành")
         self.tabs.addTab(_scroll(self._build_manual_tab()), "Thủ công")
         self.mqtt_panel = MqttPanel(self.ros, self)
         self.remote_checkbox = self.mqtt_panel.remote_checkbox

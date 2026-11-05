@@ -13,6 +13,8 @@ import time
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
+    QFrame,
+    QScrollArea,
     QGridLayout,
     QHBoxLayout,
     QMessageBox,
@@ -31,7 +33,7 @@ from .teach_controls import CustomMotionDialog
 from .theme import button, card, label, segmented, set_state
 
 
-POINT_NAMES = ("A'", "A", "B'", "B")
+POINT_NAMES = ("A", "A'", "B", "B'")  # teaching order, same as the teach dialog
 # (badge name, saved-file key prefix, teach-dialog attribute prefix)
 POINT_KEYS = (("A", "point_a"), ("A'", "point_a_prime"), ("B", "point_b"), ("B'", "point_b_prime"))
 START_POSE_RECHECK_SEC = 0.5
@@ -52,9 +54,14 @@ class ProcessControls:
     # ------------------------------------------------------------------
     def build_panel(self):
         gui = self.gui
-        panel = QWidget(gui)
+        # Container = scrolling configuration + an action footer that never scrolls.
+        container = QWidget(gui)
+        outer = QVBoxLayout(container)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(8)
+        panel = QWidget(container)
         layout = QVBoxLayout(panel)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(0, 0, 6, 0)
         layout.setSpacing(10)
 
         # Run conditions (display of existing checks only) -----------------
@@ -73,7 +80,7 @@ class ProcessControls:
             gui.point_badges[name] = badge
             badges.addWidget(badge, 1)
         points.addLayout(badges)
-        teach_btn = button("Dạy / chỉnh điểm A' · A · B' · B", "ghost")
+        teach_btn = button("Dạy / chỉnh điểm A · A' · B · B'", "ghost")
         teach_btn.clicked.connect(gui.open_custom)
         points.addWidget(teach_btn)
         layout.addWidget(points_card)
@@ -144,24 +151,40 @@ class ProcessControls:
             gui.phase1_cart_speed.setValue(float(saved["cartesian_speed_mm_s"]))
         layout.addWidget(speed_card)
 
-        # Start ---------------------------------------------------------------
+        layout.addStretch(1)
+        self.scroll = QScrollArea(container)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll.setWidget(panel)
+        outer.addWidget(self.scroll, 1)
+
+        # Pinned action footer -------------------------------------------------
+        self.footer = QFrame(container)
+        self.footer.setObjectName("ActionFooter")
+        footer = QVBoxLayout(self.footer)
+        footer.setContentsMargins(14, 12, 14, 12)
+        footer.setSpacing(6)
         gui.start_button = button("BẮT ĐẦU", "success", "lg")
-        gui.start_button.setMinimumHeight(48)
+        gui.start_button.setMinimumHeight(46)
         gui.start_button.clicked.connect(self._start_clicked)
-        layout.addWidget(gui.start_button)
+        footer.addWidget(gui.start_button)
+        gui.reset_button = button("RESET tác vụ", "ghost", "sm")
+        gui.reset_button.setToolTip(
+            "Xác nhận lỗi / dừng để quay về trạng thái sẵn sàng.\n"
+            "Kiểm tra robot và Teach Pendant trước khi RESET."
+        )
+        gui.reset_button.clicked.connect(gui.ros.reset_task)
+        footer.addWidget(gui.reset_button)
         gui.start_hint = label("", "Hint", wrap=True)
         gui.start_hint.setAlignment(Qt.AlignCenter)
-        layout.addWidget(gui.start_hint)
-        reset_btn = button("RESET tác vụ (sau lỗi / dừng)", "ghost", "sm")
-        reset_btn.clicked.connect(gui.ros.reset_task)
-        layout.addWidget(reset_btn)
-        layout.addStretch(1)
+        footer.addWidget(gui.start_hint)
+        outer.addWidget(self.footer, 0)
 
         self.direction_buttons[self.direction].setChecked(True)
         self.mode_buttons[self.mode].setChecked(True)
         self._refresh_texts()
         self._refresh_phase1_ready_label()
-        return panel
+        return container
 
     def open_pick_place(self):
         """Compatibility entry point: bring the operation tab to the front."""
@@ -312,7 +335,7 @@ class ProcessControls:
             badge = badges.get(name)
             if badge is None:
                 continue
-            badge.setText(f"{name}\n{'✓ sẵn sàng' if ok else 'chưa có'}")
+            badge.setText(f"{name}\n{'đã dạy' if ok else 'chưa có'}")
             set_state(badge, "ok" if ok else "warn")
         self.render_readiness(self._last_status, force=True)
 

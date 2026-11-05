@@ -69,6 +69,7 @@ QToolTip {{ background: {SURFACE_3}; color: {TEXT}; border: 1px solid {BORDER_ST
 
 /* Cards ----------------------------------------------------------------- */
 QFrame#Card {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 10px; }}
+QFrame#ActionFooter {{ background: {SURFACE}; border: 1px solid {BORDER_STRONG}; border-radius: 10px; }}
 QFrame#Header {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 10px; }}
 QLabel#CardTitle {{ color: {TEXT_MUTED}; font-size: 11px; font-weight: 700; }}
 QLabel#AppTitle {{ font-size: 17px; font-weight: 800; }}
@@ -151,7 +152,7 @@ QPushButton[segment="true"][last="true"] {{ border-top-right-radius: 8px; border
 QPushButton[segment="true"]:checked {{ background: {ACCENT}; border-color: {ACCENT}; color: white; }}
 
 /* Header enable toggle ------------------------------------------------------ */
-QPushButton#EnableToggle {{ min-width: 170px; min-height: 30px; font-weight: 800; }}
+QPushButton#EnableToggle {{ min-width: 140px; min-height: 30px; font-weight: 800; }}
 /* ON is an outline, not a solid fill: a software gate must not look like a "safe" lamp. */
 QPushButton#EnableToggle:checked {{ background: #0f2a1b; border: 2px solid {SUCCESS}; color: #86efac; }}
 
