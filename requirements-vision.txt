@@ -1,0 +1,6 @@
+# Vision worker environment ONLY (separate virtualenv, never the ROS 2 / app
+# Python). Installed by scripts/setup_vision_env.sh in phase V2, after approval.
+# Versions are deliberately bounded; verify against the CUDA driver before use.
+ultralytics>=8.3,<9
+# Optional ONNX path (alternative runtime, phase V2+):
+# onnxruntime-gpu>=1.17,<2

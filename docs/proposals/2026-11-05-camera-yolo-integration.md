@@ -1,6 +1,6 @@
 # Proposal: Camera + YOLO integration (observe-only first)
 
-**Status:** proposed, not implemented. Needs owner approval for every phase.
+**Status:** V0 + V1 approved 2026-11-05 (observe-only; Ultralytics first, ONNX-ready; classes/dataset undefined). V2–V5 still need separate plans and approval. Decisions: `docs/VISION.md`.
 **Date:** 2026-11-05 · **Branch baseline:** `feature/roadmap-phases` @ `4707c30`
 
 ## 1. Readiness of the current software

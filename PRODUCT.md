@@ -51,6 +51,8 @@ A safety-honest operator layer on a real cobot cell: physical arrival is confirm
 - Operator-facing labels are in Vietnamese; log and backend messages are mostly English (recorded from the repo, not re-confirmed in this interview).
 - **Undecided:** whether the GUI will be used on a touchscreen or with gloves, and whether state has to be readable from across the cell. Do not assume either way.
 
+- **Vision (approved 2026-11-05, V0 + V1 only):** camera + detector subsystem that only observes. Ultralytics YOLO for research, behind an abstraction that can switch to ONNX Runtime. Object classes and dataset are **not defined yet**: classes are configuration, and no training data is assumed. YOLO dependencies run in a separate environment, never in the ROS 2 / app Python. No vision output reaches robot motion; V2–V5 need separate approval. See `docs/VISION.md`.
+
 ## Brand Commitments
 
 Name: **KR810 Control**. No logo or brand identity beyond that. The existing dark industrial theme (`kr810_gui/ui/theme.py`) is the incumbent visual implementation, not a brand commitment.
