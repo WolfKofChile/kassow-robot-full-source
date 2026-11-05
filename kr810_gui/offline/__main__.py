@@ -22,7 +22,26 @@ def parse_args(argv=None):
                         help="simulated ESP32 publishes the trigger SEC seconds after EXPORT/IMPORT is armed")
     parser.add_argument("--time-scale", type=float, default=1.0,
                         help="simulation speed factor for robot motion (default 1.0)")
+    parser.add_argument("--vision", default=None, type=_offline_vision_source, metavar="SOURCE",
+                        help="observe-only vision source: synthetic | file:PATH | folder:PATH (no USB camera)")
+    parser.add_argument("--detector", default="null", choices=("null", "simulated"),
+                        help="vision detector in the app environment (default null)")
     return parser.parse_args(argv)
+
+
+def _offline_vision_source(value):
+    if value == "synthetic" or value.startswith(("file:", "folder:")):
+        return value
+    raise argparse.ArgumentTypeError("offline vision accepts synthetic, file:PATH or folder:PATH only")
+
+
+def apply_vision_args(args, environ):
+    """Translate --vision/--detector into KR810_VISION_* (before settings import)."""
+    if not args.vision:
+        return
+    environ["KR810_VISION_SOURCE"] = args.vision
+    environ["KR810_VISION_DETECTOR"] = args.detector
+    environ["KR810_VISION_ALLOW_USB"] = "0"
 
 
 def main(argv=None):
@@ -32,6 +51,7 @@ def main(argv=None):
     from .sandbox import configure_sandbox
 
     sandbox = configure_sandbox(args.sandbox)
+    apply_vision_args(args, os.environ)
 
     if os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland":
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
@@ -53,6 +73,7 @@ def main(argv=None):
         gui.add_log(f"Simulated ESP32: auto trigger {args.auto_trigger:.1f} s after arming.")
     gui.show()
     rc = app.exec()
+    gui.vision.stop()
     backend.shutdown()
     return rc
 

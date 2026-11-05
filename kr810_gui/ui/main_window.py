@@ -47,7 +47,9 @@ from .status_panel import build_status_panel, render_joint_positions, render_sta
 from .process_controls import ProcessControls
 from .mqtt_panel import MqttPanel
 from .history_panel import HistoryPanel
+from ..settings.vision import VISION
 from .cell_view import CameraView, CellView
+from .vision_bridge import VisionController, chip_value
 from .log_panel import LogPanel
 from .widgets import ElidedLabel, StatusChip
 from .theme import STYLE_SHEET, button, card, chip, install_vietnamese_dialog_buttons, label
@@ -120,6 +122,55 @@ class RobotGUI(QMainWindow):
         # immutable; a development fallback bundle is prepared in user cache.
         QTimer.singleShot(800, self._prepare_model_automatically)
 
+        # Observe-only vision: disabled unless KR810_VISION_SOURCE is set.
+        self.vision = VisionController(self.camera_view, set_chip=self._set_camera_chip, log=self.add_log, parent=self)
+        if VISION.enabled:
+            QTimer.singleShot(0, lambda: self.start_vision(VISION))
+
+    # ------------------------------------------------------------------
+    # Vision (observe only)
+    # ------------------------------------------------------------------
+    def start_vision(self, config):
+        started = self.vision.start(config)
+        if started:
+            self.cell_view.set_view("camera")
+        return started
+
+    COMPACT_HEADER_WIDTH = 1200
+
+    def _compact_header(self):
+        return self.width() < self.COMPACT_HEADER_WIDTH
+
+    def _set_camera_chip(self, item):
+        """``item`` is a VisionSnapshot or a ready (value, state, tooltip) tuple."""
+        self._camera_chip_item = item
+        value, state, tooltip = item if isinstance(item, tuple) else chip_value(item, self._compact_header())
+        self.chip_camera.set_value(value, state, tooltip)
+        self.chip_camera.show()
+
+    def _apply_header_density(self):
+        # Narrow windows (1120 px minimum) keep every chip readable without overlap:
+        # the offline marker shortens and the Camera chip drops its "giả lập" word
+        # (its warn colour, tooltip and the camera overlay still mark simulation).
+        compact = self._compact_header()
+        row = getattr(self, "_header_row", None)
+        if row is not None:
+            row.setSpacing(3 if compact else 6)
+        for name in ("chip_ros", "chip_kord", "chip_mqtt", "chip_tp", "chip_camera"):
+            chip_widget = getattr(self, name, None)
+            if chip_widget is not None:
+                chip_widget.set_compact(compact)
+        offline = getattr(self, "chip_offline", None)
+        if offline is not None:
+            offline.setText("OFFLINE" if compact else "GIẢ LẬP OFFLINE")
+        item = getattr(self, "_camera_chip_item", None)
+        if item is not None:
+            self._set_camera_chip(item)
+
+    def closeEvent(self, event):
+        self.vision.stop()
+        super().closeEvent(event)
+
     def _apply_style(self):
         app = QApplication.instance()
         if app is not None:
@@ -158,6 +209,7 @@ class RobotGUI(QMainWindow):
         header.setObjectName("Header")
         row = QHBoxLayout()
         row.setSpacing(6)
+        self._header_row = row
 
         titles = QVBoxLayout()
         titles.setSpacing(0)
@@ -170,7 +222,9 @@ class RobotGUI(QMainWindow):
         self.chip_kord = StatusChip("KORD")
         self.chip_mqtt = StatusChip("MQTT")
         self.chip_tp = StatusChip("TP")
-        for widget in (self.chip_ros, self.chip_kord, self.chip_mqtt, self.chip_tp):
+        self.chip_camera = StatusChip("Camera")
+        self.chip_camera.hide()  # shown only once a vision source is configured
+        for widget in (self.chip_ros, self.chip_kord, self.chip_mqtt, self.chip_tp, self.chip_camera):
             row.addWidget(widget)
         if str(getattr(self.ros, "backend_name", "")).upper().startswith("OFFLINE"):
             self.chip_offline = chip("GIẢ LẬP OFFLINE", "warn")
@@ -400,6 +454,7 @@ class RobotGUI(QMainWindow):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self._apply_header_density()
         # Short screens give the log's height to the panels until the operator chooses.
         panel = getattr(self, "log_panel", None)
         if panel is not None and not panel.user_toggled:

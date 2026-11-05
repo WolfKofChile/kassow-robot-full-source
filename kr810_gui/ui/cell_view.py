@@ -1,45 +1,26 @@
-"""Center "cell view": the 3D model and, later, a camera + detection view.
+"""Center "cell view": the 3D model and the camera + detection view.
 
-``CameraView`` is a pure presentation widget prepared for a future camera /
-YOLO integration: a producer (running on its own thread) hands it a QImage
-and normalized detections through Qt signals. It has no camera, model or
-network dependency, and vision is an observer only: nothing here feeds the
-application's control flow. A future vision gate must live in
+``CameraView`` only paints what the vision pipeline publishes (through
+``ui/vision_bridge.py`` and a Qt signal): a QImage plus normalized
+:class:`~kr810_gui.vision.types.Detection` boxes. Vision is an observer: nothing
+here feeds the application's control flow. A future vision gate must live in
 ``RobotApplication`` and needs explicit approval.
 """
-
-from dataclasses import dataclass
 
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
+from ..vision.types import Detection
 from .theme import BG, BORDER, STATE_COLORS, TEXT_MUTED, segmented
 
-
-@dataclass(frozen=True)
-class Detection:
-    """One detection with a box normalized to the frame (0..1)."""
-
-    label: str
-    confidence: float
-    x: float
-    y: float
-    w: float
-    h: float
-
-    def __post_init__(self):
-        values = (self.x, self.y, self.w, self.h)
-        if any(v < 0.0 for v in values) or self.x + self.w > 1.0 or self.y + self.h > 1.0:
-            raise ValueError("detection box must be normalized to 0..1")
-        if not 0.0 <= self.confidence <= 1.0:
-            raise ValueError("confidence must be within 0..1")
+__all__ = ["CameraView", "CellView", "Detection"]
 
 
 class CameraView(QWidget):
     EMPTY_TEXT = (
         "Camera chưa được cấu hình.\n"
-        "Khi tích hợp, ảnh và kết quả YOLO chỉ quan sát, không điều khiển robot."
+        "Ảnh và kết quả nhận dạng chỉ quan sát, không điều khiển robot."
     )
 
     def __init__(self, parent=None):
@@ -62,6 +43,9 @@ class CameraView(QWidget):
 
     def detections(self):
         return list(self._detections)
+
+    def has_frame(self):
+        return self._frame is not None and not self._frame.isNull()
 
     def set_source_status(self, text, state="idle"):
         self._status = (str(text), state)
@@ -91,9 +75,10 @@ class CameraView(QWidget):
             font.setBold(True)
             painter.setFont(font)
             for det in self._detections:
+                box = det.box
                 rect = QRectF(
-                    target.x() + det.x * target.width(), target.y() + det.y * target.height(),
-                    det.w * target.width(), det.h * target.height(),
+                    target.x() + box.x * target.width(), target.y() + box.y * target.height(),
+                    box.w * target.width(), box.h * target.height(),
                 )
                 painter.setPen(QPen(box_color, 2))
                 painter.setBrush(Qt.NoBrush)

@@ -127,6 +127,16 @@ class StatusChip(QFrame):
     def text(self):
         return self._label.text()
 
+    def set_compact(self, compact):
+        """Tighter padding for narrow windows; text and lamp are unchanged."""
+        layout = self.layout()
+        if compact:
+            layout.setContentsMargins(6, 4, 7, 4)
+            layout.setSpacing(4)
+        else:
+            layout.setContentsMargins(8, 4, 10, 4)
+            layout.setSpacing(5)
+
     def set_value(self, value, state, tooltip=""):
         self._label.setText(f"{self._title}  {value}")
         self.setToolTip(tooltip)

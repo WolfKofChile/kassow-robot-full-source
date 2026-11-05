@@ -3,7 +3,8 @@ import unittest
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
-from kr810_gui.ui.cell_view import CameraView, CellView, Detection
+from kr810_gui.ui.cell_view import CameraView, CellView
+from kr810_gui.vision.types import BoundingBox, Detection
 from kr810_gui.ui.process_controls import ProcessControls
 from kr810_gui.ui.status_panel import render_status
 
@@ -86,7 +87,7 @@ class CellViewTests(unittest.TestCase):
         frame = QImage(64, 48, QImage.Format_RGB32)
         frame.fill(QColor("#334455"))
         camera.set_frame(frame)
-        camera.set_detections([Detection("box", 0.91, 0.1, 0.2, 0.3, 0.4)])
+        camera.set_detections([Detection("box", 0.91, BoundingBox(0.1, 0.2, 0.3, 0.4))])
         camera.set_source_status("Camera giả lập · 30 fps", "ok")
         image = camera.grab()
         self.assertFalse(image.isNull())
@@ -98,7 +99,7 @@ class CellViewTests(unittest.TestCase):
 
     def test_detection_rejects_out_of_range_boxes(self):
         with self.assertRaises(ValueError):
-            Detection("box", 0.5, 0.9, 0.9, 0.5, 0.5)
+            BoundingBox(0.9, 0.9, 0.5, 0.5)
 
 
 if __name__ == "__main__":
