@@ -14,6 +14,7 @@ def ready_status(**overrides):
         "kord_live": True,
         "mqtt_connected": True,
         "process_state": "IDLE",
+        "joint_feedback_age": 0.02,
     }
     status.update(overrides)
     return status
@@ -90,13 +91,27 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(checks["start_pose"].state, "bad")
         self.assertIn("12.0°", checks["start_pose"].tooltip)
 
-    def test_stale_joint_feedback_is_pending_not_move_to_home(self):
+    def test_stale_joint_feedback_is_pending_from_structured_age(self):
+        for age in (None, STATE_STALE_SEC + 0.1):
+            with self.subTest(age=age):
+                checks = rows(evaluate_readiness(
+                    ready_status(joint_feedback_age=age), ALL_POINTS, GOOD_GEOMETRY,
+                    (False, "any backend wording"), "robot",
+                ))
+                self.assertEqual(checks["start_pose"].state, "pending")
+                self.assertEqual(checks["start_pose"].detail, "Thiếu phản hồi khớp")
+
+    def test_fresh_feedback_and_failed_check_is_bad_whatever_the_wording(self):
         checks = rows(evaluate_readiness(
-            ready_status(), ALL_POINTS, GOOD_GEOMETRY,
+            ready_status(joint_feedback_age=0.05), ALL_POINTS, GOOD_GEOMETRY,
             (False, "no fresh joint feedback; cannot verify the start pose"), "robot",
         ))
-        self.assertEqual(checks["start_pose"].state, "pending")
-        self.assertNotIn("HOME", checks["start_pose"].tooltip.split("\n")[0])
+        self.assertEqual(checks["start_pose"].state, "bad")
+
+    def test_module_does_not_match_backend_message_text(self):
+        import inspect
+        import kr810_gui.ui.readiness as readiness
+        self.assertNotIn("no fresh joint feedback", inspect.getsource(readiness))
 
     def test_ok_summary_says_services_are_checked_at_start(self):
         checks = evaluate_readiness(ready_status(), ALL_POINTS, GOOD_GEOMETRY, (True, ""), "robot")

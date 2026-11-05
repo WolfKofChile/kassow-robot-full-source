@@ -16,8 +16,6 @@ from ..application.process_state import phase_of, start_blocked, ProcessPhase
 from ..settings.motion import STATE_STALE_SEC
 
 POINT_ORDER = ("A", "A'", "B", "B'")
-# Prefix of RobotApplication.check_start_pose's "cannot verify" message (application/core.py).
-STALE_FEEDBACK_PREFIX = "no fresh joint feedback"
 
 
 @dataclass(frozen=True)
@@ -79,15 +77,28 @@ def _geometry(points_ready, geometry):
     return Check("geometry", label, "ok", "Đạt", tooltip)
 
 
-def _start_pose(start_pose):
+def _joint_feedback_stale(status):
+    """Same freshness rule as RobotApplication._joint_state_is_fresh, from the status field.
+
+    ``joint_feedback_age`` is the age of the sample check_start_pose reads. A
+    missing key (older backend) means "unknown" and leaves the check result as is.
+    """
+    if "joint_feedback_age" not in status:
+        return False
+    age = status.get("joint_feedback_age")
+    return age is None or float(age) > STATE_STALE_SEC
+
+
+def _start_pose(start_pose, status):
     label = "Vị trí xuất phát (HOME / điểm tiếp cận)"
+    if _joint_feedback_stale(status):
+        # The pose cannot be verified; telling the operator to move the robot would be wrong.
+        detail = "" if start_pose is None else str(start_pose[1])
+        return Check("start_pose", label, "pending", "Thiếu phản hồi khớp",
+                     "Chưa có phản hồi khớp mới nên chưa kiểm tra được.\n" + detail)
     if start_pose is None:
         return Check("start_pose", label, "pending", "Chưa kiểm tra được")
     ok, detail = start_pose
-    if not ok and str(detail).startswith(STALE_FEEDBACK_PREFIX):
-        # The pose cannot be verified; telling the operator to move the robot would be wrong.
-        return Check("start_pose", label, "pending", "Thiếu phản hồi khớp",
-                     "Chưa có phản hồi khớp mới nên chưa kiểm tra được.\n" + str(detail))
     if ok:
         return Check("start_pose", label, "ok", "Đạt", str(detail))
     return Check("start_pose", label, "bad", "Chưa đạt", "Đưa robot về HOME (tab Thủ công).\n" + str(detail))
@@ -122,7 +133,7 @@ def evaluate_readiness(status, points_ready, geometry, start_pose, mode):
         _kord(status),
         _points(points_ready),
         _geometry(points_ready, geometry),
-        _start_pose(start_pose),
+        _start_pose(start_pose, status),
         _task(status),
     ]
     if mode == "mqtt":
