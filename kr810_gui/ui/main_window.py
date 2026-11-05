@@ -49,7 +49,7 @@ from .status_panel import build_status_panel, render_joint_positions, render_sta
 from .process_controls import ProcessControls
 from .mqtt_panel import MqttPanel
 from .history_panel import HistoryPanel
-from .theme import STYLE_SHEET, button, card, chip, label
+from .theme import STYLE_SHEET, button, card, chip, install_vietnamese_dialog_buttons, label
 from ..application.remote_commands import RemoteCommandHandler
 
 
@@ -123,6 +123,7 @@ class RobotGUI(QMainWindow):
         app = QApplication.instance()
         if app is not None:
             app.setStyleSheet(STYLE_SHEET)
+            self._dialog_translator = install_vietnamese_dialog_buttons(app)
         else:
             self.setStyleSheet(STYLE_SHEET)
 

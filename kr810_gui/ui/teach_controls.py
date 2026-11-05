@@ -73,9 +73,8 @@ class CustomMotionDialog(QDialog):
         ):
             column = QHBoxLayout()
             column.setSpacing(8)
-            badge = label(number, "Chip")
-            set_state(badge, "busy")
-            badge.setFixedWidth(28)
+            badge = label(number, "StepNumber")
+            badge.setAlignment(Qt.AlignCenter)
             column.addWidget(badge, 0, Qt.AlignTop)
             column.addWidget(label(text, "Muted", wrap=True), 1)
             steps.addLayout(column, 1)

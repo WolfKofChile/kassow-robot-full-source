@@ -111,7 +111,7 @@ class MqttPanel(QWidget):
         route.addWidget(self.route_message)
 
         actions = QHBoxLayout()
-        self.apply_button = button("Áp dụng & lưu", "primary")
+        self.apply_button = button("Áp dụng && lưu", "primary")
         self.apply_button.clicked.connect(self.apply_route)
         self.default_button = button("Mặc định", "ghost")
         self.default_button.setToolTip("Điền lại MASTER = CONVOFF / MASTER = CONVON (chưa lưu)")

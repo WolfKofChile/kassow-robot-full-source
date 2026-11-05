@@ -22,7 +22,7 @@ setup(
     name=package_name,
     version="1.0.0",
     packages=find_packages(),
-    package_data={"kr810_gui": ["native/*.cpp"]},
+    package_data={"kr810_gui": ["native/*.cpp", "ui/assets/*.svg"]},
     data_files=data_files,
     install_requires=["setuptools"],
     zip_safe=False,

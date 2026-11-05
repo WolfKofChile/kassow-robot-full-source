@@ -48,11 +48,10 @@ class RobotModelWidget(QWidget):
 
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
-        self.message = QLabel("Preparing 3D viewer…")
+        self.message = QLabel("Đang chuẩn bị khung nhìn 3D…")
+        self.message.setObjectName("ViewerMessage")  # styled by the application style sheet
         self.message.setAlignment(Qt.AlignCenter)
-        self.message.setStyleSheet(
-            "background:#0e1116;border-radius:10px;color:#8a94a3;font-size:14px;padding:18px;"
-        )
+        self.message.setWordWrap(True)
         self._layout.addWidget(self.message)
 
         # Lazy initialization: let Qt finish creating/showing its native window
@@ -102,9 +101,10 @@ class RobotModelWidget(QWidget):
             self._vtk_ok = True
         except Exception as exc:
             self.message.setText(
-                "3D viewer unavailable. Robot control remains usable.\n\n"
-                f"{type(exc).__name__}: {exc}"
+                "Không hiển thị được mô hình 3D.\n"
+                "Điều khiển robot vẫn hoạt động bình thường."
             )
+            self.message.setToolTip(f"{type(exc).__name__}: {exc}")
         finally:
             self._vtk_initializing = False
 
