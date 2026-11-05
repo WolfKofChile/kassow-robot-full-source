@@ -10,11 +10,13 @@
 
 **Spec:** user brief 2026-11-05 (7 items); `docs/superpowers/plans/2026-11-05-control-room-ui.md` Status/Open list; `.impeccable/critique/2026-11-05T08-32-16Z__kr810-gui-ui.md`; DESIGN.md; AGENTS.md.
 
-## Status (2026-11-05)
+## Status (2026-11-05) — complete
 
-**Implemented** on `feature/roadmap-phases` (`6f2ace2`…`6332c90`). Offline suite 300 tests OK. Real VTK verified on the offline backend at 1500×900 and 1280×720. Critique 30 → 31/40. Final review: 1 Critical + 1 Important (stale `mqtt_flow_*` fields across cycles) fixed with regression tests. No backend change.
+**Implemented** on `feature/roadmap-phases` (`6f2ace2`…HEAD). Offline suite 304 tests OK (`scripts/check_project.sh` exit 0). Real VTK verified on the offline backend at 1500×900 and 1280×720; offscreen runtime smoke run without tracebacks. Critique 30 → 31/40.
 
-Pending approval: `docs/proposals/2026-11-05-structured-start-pose-result.md`. Deferred minors: start-pose cache race (0.5 s), non-numeric `joint_feedback_age` robustness, viewer constants placement.
+Final review: 1 Critical + 1 Important (stale `mqtt_flow_*` fields across cycles) fixed with regression tests; the three deferred minors were then fixed as well (start-pose cache vs freshness change, unreadable `joint_feedback_age`, viewer constants). `tests/test_ui_backend_contract.py` pins the UI staleness rules to `RobotApplication._joint_state_is_fresh` / `_state_is_fresh` at the `STATE_STALE_SEC` boundary. No backend change.
+
+Pending owner approval (backend): `docs/proposals/2026-11-05-structured-start-pose-result.md`; a per-cycle MQTT job id or clearing `mqtt_flow_*` at job end; a Vietnamese reason catalogue.
 
 ## Global Constraints
 
