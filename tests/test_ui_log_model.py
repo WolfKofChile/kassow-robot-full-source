@@ -92,6 +92,14 @@ class LogPanelTests(unittest.TestCase):
         panel.clear()
         self.assertEqual(panel.view.toPlainText().strip(), "")
 
+    def test_view_is_capped_like_the_model(self):
+        from kr810_gui.ui.log_panel import LogPanel
+        panel = LogPanel(max_entries=5)
+        for index in range(12):
+            panel.add(f"line {index}", when=float(index))
+        self.assertLessEqual(panel.view.document().blockCount(), 5)
+        self.assertIn("line 11", panel.view.toPlainText())
+
     def test_collapse_keeps_latest_line_visible(self):
         panel = self.make()
         panel.set_collapsed(True)

@@ -90,6 +90,18 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(checks["start_pose"].state, "bad")
         self.assertIn("12.0°", checks["start_pose"].tooltip)
 
+    def test_stale_joint_feedback_is_pending_not_move_to_home(self):
+        checks = rows(evaluate_readiness(
+            ready_status(), ALL_POINTS, GOOD_GEOMETRY,
+            (False, "no fresh joint feedback; cannot verify the start pose"), "robot",
+        ))
+        self.assertEqual(checks["start_pose"].state, "pending")
+        self.assertNotIn("HOME", checks["start_pose"].tooltip.split("\n")[0])
+
+    def test_ok_summary_says_services_are_checked_at_start(self):
+        checks = evaluate_readiness(ready_status(), ALL_POINTS, GOOD_GEOMETRY, (True, ""), "robot")
+        self.assertIn("khi bắt đầu", summarize(checks)[1])
+
     def test_task_states(self):
         for state, expected in (("ERROR", "bad"), ("ABORTED", "bad"), ("ABORT_REQUESTED", "bad"),
                                 ("STEP_2_DESCEND_A", "warn"), ("MQTT_WAIT_CONVOFF", "warn"),

@@ -97,6 +97,22 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class CorruptSavedPointsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.qt_app = QApplication.instance() or QApplication([])
+
+    def test_corrupt_saved_points_never_raise(self):
+        corrupt = dict(TAUGHT, point_a_prime=5, point_b_tcp={"pos": None, "rot": "x"})
+        window = make_window(Ros(), corrupt)
+        controls = ProcessControls(window)
+        controls.build_panel()
+        controls.render_readiness({"process_state": "IDLE"}, force=True)
+        rows = controls.readiness_panel.row_states()
+        self.assertEqual(rows["start_pose"], "pending")
+        self.assertIn(rows["geometry"], ("bad", "pending"))
+
+
 class ReadinessCompactTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

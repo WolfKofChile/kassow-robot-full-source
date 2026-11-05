@@ -226,14 +226,18 @@ class ProcessControls:
 
     def _start_pose(self, source_joints, force):
         checker = getattr(self.gui.ros, "check_start_pose", None)
-        if not callable(checker) or source_joints is None or len(list(source_joints)) != 7:
+        try:
+            joints = [float(value) for value in source_joints]
+        except (TypeError, ValueError):
+            return None
+        if not callable(checker) or len(joints) != 7:
             return None
         cached_direction, checked_at, result = self._start_pose_cache
         now = time.monotonic()
         if not force and cached_direction == self.direction and now - checked_at < START_POSE_RECHECK_SEC:
             return result
         try:
-            ok, detail = checker(self.direction, list(source_joints))
+            ok, detail = checker(self.direction, joints)
             result = (bool(ok), str(detail))
         except Exception:  # a display check must never break the panel
             result = None
@@ -249,7 +253,10 @@ class ProcessControls:
         geometry = {}
         if all(points_ready.values()):
             for low, high in (("A", "A'"), ("B", "B'")):
-                ok, detail = validate_vertical_pair(low, points[low][2], high, points[high][2])
+                try:
+                    ok, detail = validate_vertical_pair(low, points[low][2], high, points[high][2])
+                except Exception as exc:  # corrupt saved data must not break every status tick
+                    ok, detail = False, f"không đọc được điểm dạy: {exc}"
                 geometry[low] = (bool(ok), str(detail))
         source = "B'" if self.direction == "B_TO_A" else "A'"
         start_pose = self._start_pose(points[source][1], force) if points_ready.get(source) else None

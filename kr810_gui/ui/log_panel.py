@@ -53,6 +53,7 @@ class LogPanel(QFrame):
         self.view = QTextEdit(self)
         self.view.setObjectName("Log")
         self.view.setReadOnly(True)
+        self.view.document().setMaximumBlockCount(int(max_entries))  # same cap as the model
         self.view.setMinimumHeight(72)
         self.view.setMaximumHeight(132)
         layout.addWidget(self.view)

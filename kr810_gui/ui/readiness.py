@@ -16,6 +16,8 @@ from ..application.process_state import phase_of, start_blocked, ProcessPhase
 from ..settings.motion import STATE_STALE_SEC
 
 POINT_ORDER = ("A", "A'", "B", "B'")
+# Prefix of RobotApplication.check_start_pose's "cannot verify" message (application/core.py).
+STALE_FEEDBACK_PREFIX = "no fresh joint feedback"
 
 
 @dataclass(frozen=True)
@@ -82,6 +84,10 @@ def _start_pose(start_pose):
     if start_pose is None:
         return Check("start_pose", label, "pending", "Chưa kiểm tra được")
     ok, detail = start_pose
+    if not ok and str(detail).startswith(STALE_FEEDBACK_PREFIX):
+        # The pose cannot be verified; telling the operator to move the robot would be wrong.
+        return Check("start_pose", label, "pending", "Thiếu phản hồi khớp",
+                     "Chưa có phản hồi khớp mới nên chưa kiểm tra được.\n" + str(detail))
     if ok:
         return Check("start_pose", label, "ok", "Đạt", str(detail))
     return Check("start_pose", label, "bad", "Chưa đạt", "Đưa robot về HOME (tab Thủ công).\n" + str(detail))
@@ -143,4 +149,4 @@ def summarize(checks):
         return "idle", "Chưa đủ dữ liệu để đánh giá"
     if warn:
         return "warn", f"Có thể bắt đầu — {warn} mục cần chú ý"
-    return "ok", "Đủ điều kiện phần mềm để bắt đầu"
+    return "ok", "Đủ điều kiện phần mềm — dịch vụ được kiểm tra khi bắt đầu"
