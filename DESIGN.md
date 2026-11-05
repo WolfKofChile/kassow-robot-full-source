@@ -330,16 +330,16 @@ A 14px painted indicator in one 1.6px stroke: check (ok), cross (bad), bar-and-d
 "Điều kiện chạy" card at the top of Vận hành: a state Banner summary, then one row per *existing* check (mark · label · right-aligned elided detail, full backend text in the tooltip), then the caption "Chỉ là điều kiện phần mềm…". Preflight-only checks render as *pending*, never as passed. The summary reports a running task before anything else and never uses the word "an toàn".
 
 ### Cycle Stepper (signature)
-Six rows (preflight + steps 1–5) in the status column: mark, numbered title (12px; pending rows are muted, the active row is Running Cyan 700, the failed row is fault text 700), a muted 11px sub-line, and a right-aligned mono step time. Titles follow the running direction (A → B or B → A).
+Six rows (preflight + steps 1–5), plus a seventh "Gửi tín hiệu hoàn tất" row for MQTT cycles, in the status column: mark, numbered title (12px; pending rows are muted, the active row is Running Cyan 700, the failed row is fault text 700), a muted 11px sub-line, and a right-aligned mono step time. Titles follow the running direction (A → B or B → A). When the robot completed but the MQTT completion publish failed (structured event `CONVON_PUBLISH_FAILED`), steps 0–5 stay done and only the completion row is marked failed.
 
 ### Action Footer
 A Panel Graphite card with a Seam Strong border, 14 / 12px padding, pinned under the Vận hành scroll area. Holds Start (46px), RESET and the centered start hint.
 
 ### Cell View and Camera View
-A segmented `sm` switch (Mô hình 3D | Camera) above a stacked view. The camera view paints frames letter-boxed on Console Black, with detection boxes in Running Cyan (2px) and a label tag (`class 0.91`). An empty source explains that vision is observer-only.
+A segmented `sm` switch (Mô hình 3D | Camera) above a stacked view. The VTK scene background is Raised Graphite, not Console Black, so the dark KR810 links stay legible; camera presets sit at 1.15 × the scene span. The camera view paints frames letter-boxed on Console Black, with detection boxes in Running Cyan (2px) and a label tag (`class 0.91`). An empty source explains that vision is observer-only.
 
 ### Data: Log and History Table
-- **Log:** Console Black well, Seam border, 8px radius, mono 12px in Log Ink. Each line is clock · level tag (LỖI / CHÚ Ý / XONG in that state's text color) · first line, plus a muted "(+n dòng)" for multi-line messages. A segmented "Tất cả | Cảnh báo && lỗi n" filter, plus Thu gọn / Mở rộng and Xóa.
+- **Log:** Console Black well, Seam border, 8px radius, mono 12px in Log Ink. Each line is clock · level tag (LỖI / CHÚ Ý / XONG in that state's text color) · first line, plus a muted "(+n dòng)" link for multi-line messages that expands the full text in place ("(thu gọn)" collapses it). A segmented "Tất cả | Cảnh báo && lỗi n" filter, plus Thu gọn / Mở rộng and Xóa.
 - **Table:** Console Black with Panel Graphite alternating rows, Seam gridlines. Headers are Raised Graphite with 11px/700 Ink Muted text. Selection is Hover Graphite, so the text stays legible. Columns fit the tab (no horizontal scroll), with the last column stretching. Time shows HH:MM:SS (full date in the tooltip), and the failed step shows "Bước n/5".
 - **Scrollbars and spin arrows** are themed: Seam Strong handles on a transparent track (vertical and horizontal), and SVG chevrons in `ui/assets/`.
 
