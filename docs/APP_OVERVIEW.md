@@ -54,24 +54,18 @@ QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests
 
 ## 3. Robot task contract
 
-Four taught poses (runtime data, never source):
-
-| Pose | Meaning |
-|---|---|
-| `A'` | approach pose directly above station A (MoveJoint target) |
-| `A` | exact station A pose (reached only by MoveLinear from `A'`) |
-| `B'` | approach pose directly above station B |
-| `B` | exact station B pose |
-
-A → B (EXPORT); B → A (IMPORT) is symmetrical:
+Operator-built step lists (spec `docs/superpowers/specs/2026-12-11-process-lists-design.md`), kinds Xuất / Nhập / Thường:
 
 ```text
-1  Current -> A'   MoveJoint
-2  A' -> A         MoveLinear   -> GRIP   -> A -> A'  MoveLinear
-3  A' -> B'        MoveJoint
-4  B' -> B         MoveLinear   -> RELEASE -> B -> B' MoveLinear
-5  B' -> HOME      MoveJoint
+Xuất (default):  open gripper -> [code, wait CONVOFF] -> camera pick -> tray place -> HOME -> [CONVON]
+Nhập (default):  open gripper -> [code, wait CONVOFF] -> camera finds empty mold -> tray take -> drop in mold -> HOME -> [CONVON]
 ```
+
+- The steps in brackets and the opening release are fixed. `processes/model.check_process` refuses unsafe orders (e.g. a MoveJoint right after a lone gripper step).
+- Tray slots K1, K2, … are shared by all lists; each has a grip pose and a pose 100 mm straight above. Slot states (empty/full/unknown) are only remembered, not seen.
+- A "may be holding an item" note (`cell_state.json`) survives restarts and blocks every run until the gripper is opened by hand or the operator confirms.
+- "Chạy ngay" skips code and sensor and publishes nothing.
+- The taught A/A'/B/B' cycle is still in the code (`tasks/pick_place.py`) but nothing calls it.
 
 - **HOME** (degrees, set to the real cell by the owner): `[0, 0, 0, 90, 0, 90, 0]` in `kr810_gui/settings/motion.py`. Tests assert this exact value.
 - Station/approach validation (`runtime/validation.py`): approach ≥ 10 mm above station, XY offset ≤ 8 mm, RPY difference ≤ 5°.
@@ -113,6 +107,9 @@ Bindings (inject kord, ros_motion, gripper_client, mqtt_transport, jog publisher
 | `kr810_gui/application/mqtt_workflow.py` | `FlowState`, `FLOW_TRANSITIONS`, `MqttWorkflow` (arm / on_trigger / on_task_finished / on_done_published / cancel / expired) |
 | `kr810_gui/application/status_publisher.py` | broker status: on change + 1 Hz heartbeat |
 | `kr810_gui/ros_node.py` | ROS 2 binding only (~150 lines) |
+| `kr810_gui/processes/` | step lists, safety check, tray, warehouse commands, cell memory (pure files) |
+| `kr810_gui/application/process_control.py` | gates and start of a list, MQTT wait, slot teaching |
+| `kr810_gui/tasks/process.py` | runs the steps of a list |
 | `kr810_gui/tasks/pick_place.py` | route preparation/validation, step sequencing, `TaskEvent`/`TaskResult`, `check_start_pose` |
 | `kr810_gui/robot/motion.py` | `move_joint` (continuous KORD gate), `move_linear`, `move_linear_delta`, watchdogs, abort handling |
 | `kr810_gui/robot/gripper.py` | digital-output pulse grip/release |
@@ -128,7 +125,7 @@ Bindings (inject kord, ros_motion, gripper_client, mqtt_transport, jog publisher
 | `kr810_gui/settings/` | defaults per subsystem; env overrides (§7). `config.py` re-exports all |
 | `kr810_gui/ui/` | Qt presentation (§5) |
 | `kr810_gui/visualization/` | URDF/Xacro loading, asset cache, VTK viewer |
-| `firmware/esp32_sensor_raw/` | ESP32: GPIO13 sensor, debounce, non-retained `MASTER/CONVOFF` once per object |
+| `firmware/esp32_sensor_raw/` | ESP32: GPIO27 sensor (HIGH = object, via relay), debounce, non-retained `MASTER/CONVOFF` once per object |
 | `scripts/` | `check_project.sh`, `analyze_telemetry.py`, `offline_experiment.py`, `attach_git_history.sh` |
 | `original_reference/` | historical originals — do not modify |
 
@@ -158,12 +155,14 @@ Process phases: `IDLE → (WAITING_TRIGGER) → PREFLIGHT → RUNNING → DONE`,
 
 | Tab | Content |
 |---|---|
-| **Vận hành** | taught-point badges + teach dialog · direction A→B / B→A · start mode "Chạy ngay" / "Chờ tín hiệu MQTT" · speeds · start button (needs ĐIỀU KHIỂN, start-pose check, confirmation) · RESET |
-| **Thủ công** | Về HOME, gripper open/close, hold-to-jog J1–J7 (dead-man), stop jog, TCP XYZ step |
-| **MQTT** | broker status, trigger/completion topic+payload, apply & save / defaults, remote commands; offline: simulated ESP32 trigger button |
+| **Vận hành** | run conditions · XUẤT / NHẬP / KHÁC, warehouse cell (Trái/Phải + number, preview of the start command and the end commands), list · tray states · speed Chậm/Vừa/Nhanh · start (confirmation defaults to No) · "Chạy ngay" · RESET |
+| **Quy trình** | build lists (steps, points), teach tray slots; per slot "Thử đặt" / "Thử lấy" and "Dạy kiểu kẹp khay" (IMPORT grip offset, no motion) |
+| **Thủ công** | Về HOME, gripper open/close, hold-to-jog J1–J7 and TCP X/Y/Z (dead-man), stop jog, TCP XYZ step, typed "Đi tới" target J1–J7 (MoveJoint) or X/Y/Z (MoveLinear, orientation kept, ≤ 300 mm per axis, Z ≥ 90 mm) |
+| **MQTT** | broker status + IP/port "Kết nối" (saved, live reconnect) · "Gửi MQTT thử" (topic/payload, CONVON/CONVOFF quick-fill, last 5 sends; locked while a run is busy) · "Kho" (station letter/number, command topic, sensor wait) · trigger/completion topic+payload, apply & save / defaults, remote commands; offline: simulated ESP32 trigger button |
+| **Camera gắp** | Vật / Khuôn: camera run, "Về tư thế chụp" (one MoveJoint, confirmed), live view with disc and mold markers, one-pass disc + mold calibration, separate wizards (collapsed), "Độ cao thả khi Nhập" (mold: trial to above the mold, touch/release Z), calibration check (on site / scale / repeat), comparison with the calibration photo, history and method (only with `KR810_CAMERA_PICK=1`) |
 | **Lịch sử** | last 50 cycles from telemetry (time, direction, mode, result, duration, failing step) + summary |
 
-UI files: `theme.py` (tokens, style sheet, helpers), `main_window.py` (layout, signals, jog keep-alive timer, model loading), `status_panel.py` (`render_status`, the only status→widget mapping), `process_controls.py` (start gates + confirmation), `mqtt_panel.py`, `history_panel.py`, `teach_controls.py`.
+UI files: `theme.py` (tokens, style sheet, helpers), `main_window.py` (layout, signals, jog keep-alive timer, model loading), `status_panel.py` (`render_status`, the only status→widget mapping), `run_panel.py`, `process_editor.py`, `warehouse_panel.py`, `mqtt_panel.py`, `history_panel.py`.
 
 GUI must not own MQTT protocol vocabulary, taught-point JSON or telemetry parsing (enforced by tests).
 

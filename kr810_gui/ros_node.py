@@ -19,12 +19,12 @@ Important semantics (enforced in the core and the robot controllers):
   time and labels that state accordingly.
 """
 
-from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
 from rclpy.node import Node
 
 from sensor_msgs.msg import JointState
-from kr_msgs.msg import JogJoint, SystemState
-from kr_msgs.srv import MoveJoint, MoveLinear, SetDiscreteOutput
+from kr_msgs.msg import JogJoint, JogLinear, SystemState
+from kr_msgs.srv import MoveJoint, MoveLinear, SelectJoggingFrame, SetDiscreteOutput
 
 from .application.core import RobotApplication
 from .kord.realtime import KordRealtimeAdapter
@@ -35,10 +35,12 @@ from .settings.kord import KORD_ROBOT_IP, KORD_ROBOT_PORT, KORD_SESSION_ID
 from .settings.mqtt import MQTT_HOST, MQTT_PASSWORD, MQTT_PORT, MQTT_QOS, MQTT_USERNAME
 from .settings.ros import (
     DIGITAL_OUTPUT_SERVICE,
+    JOG_LINEAR_TOPIC,
     JOG_TOPIC,
     JOINT_STATE_TOPIC,
     MOVE_JOINT_SERVICE,
     MOVE_LINEAR_SERVICE,
+    SELECT_JOGGING_FRAME_SERVICE,
     SYSTEM_STATE_TOPIC,
 )
 
@@ -57,6 +59,9 @@ class RosNode(Node, RobotApplication):
         self._state_group = ReentrantCallbackGroup()
         self._motion_group = ReentrantCallbackGroup()
         self._io_group = ReentrantCallbackGroup()
+        # Dedicated to the jog timer only: the executor never runs two jog
+        # ticks at once (ordering against Stop is guarded by _jog_lock).
+        self._jog_group = MutuallyExclusiveCallbackGroup()
 
         kord = KordRealtimeAdapter(
             robot_ip=KORD_ROBOT_IP,
@@ -77,12 +82,20 @@ class RosNode(Node, RobotApplication):
             SetDiscreteOutput, DIGITAL_OUTPUT_SERVICE, callback_group=self._io_group
         )
         self.jog_pub = self.create_publisher(JogJoint, JOG_TOPIC, 10)
+        # S5 Cartesian jog: velocities in the jogging frame, which is set to
+        # BASE (and confirmed) before every Cartesian jog.
+        self.jog_linear_pub = self.create_publisher(JogLinear, JOG_LINEAR_TOPIC, 10)
+        jog_frame_client = self.create_client(
+            SelectJoggingFrame, SELECT_JOGGING_FRAME_SERVICE, callback_group=self._io_group
+        )
 
         self._init_application(
             kord=kord,
             ros_motion=ros_motion,
             gripper_client=gripper_client,
             gripper_request_factory=SetDiscreteOutput.Request,
+            jog_frame_client=jog_frame_client,
+            jog_frame_request_factory=SelectJoggingFrame.Request,
             mqtt_transport=MqttTransport(
                 host=MQTT_HOST,
                 port=MQTT_PORT,
@@ -105,7 +118,7 @@ class RosNode(Node, RobotApplication):
             callback_group=self._state_group,
             qos=20,
         )
-        self.create_timer(0.01, self.publish_jog, callback_group=self._state_group)
+        self.create_timer(0.01, self.publish_jog, callback_group=self._jog_group)
         self.create_timer(1.0, self._ensure_realtime_joint_bridge, callback_group=self._state_group)
 
     # ------------------------------------------------------------------
@@ -115,6 +128,12 @@ class RosNode(Node, RobotApplication):
         msg = JogJoint()
         msg.jsvel = [float(value) for value in jsvel]
         self.jog_pub.publish(msg)
+
+    def _publish_jog_linear_velocities(self, vel):
+        msg = JogLinear()
+        msg.vel = [float(value) for value in vel]
+        msg.rot = [0.0, 0.0, 0.0]
+        self.jog_linear_pub.publish(msg)
 
     def _log_warning(self, text):
         self.get_logger().warning(str(text))

@@ -18,10 +18,7 @@ __all__ = ["CameraView", "CellView", "Detection"]
 
 
 class CameraView(QWidget):
-    EMPTY_TEXT = (
-        "Camera chưa được cấu hình.\n"
-        "Ảnh và kết quả nhận dạng chỉ quan sát, không điều khiển robot."
-    )
+    EMPTY_TEXT = "Camera chưa được cấu hình."
 
     def __init__(self, parent=None):
         super().__init__(parent)

@@ -1,14 +1,29 @@
 import unittest
+from unittest.mock import patch
 
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
-from kr810_gui.ui.status_panel import build_status_panel, render_status
+from kr810_gui.ui.status_panel import build_status_panel, process_display, process_is_busy, render_status
+from tests.test_ui_progress import WAITING, run, step
+
+
+class Ros:
+    def __init__(self):
+        self.calls = []
+        self.processes = self
+
+    def request_abort(self):
+        self.calls.append("abort")
+
+    def confirm_gripper_empty(self):
+        self.calls.append("empty")
 
 
 def make_owner():
     owner = QWidget()
     owner.joint_labels = []
-    owner.status_column = build_status_panel(owner, 10.0)
+    owner.ros = Ros()
+    owner.status_column = build_status_panel(owner, owner.ros)
     return owner
 
 
@@ -17,65 +32,54 @@ class StatusColumnTests(unittest.TestCase):
     def setUpClass(cls):
         cls.qt_app = QApplication.instance() or QApplication([])
 
-    def test_running_cycle_shows_stepper_and_no_raw_state_text(self):
+    def test_process_states(self):
+        self.assertEqual(process_display("IDLE")[1], "idle")
+        self.assertEqual(process_display("ERROR")[1], "bad")
+        self.assertEqual(process_display("QT_3_CAMERA_PICK")[1], "busy")
+        self.assertTrue(process_is_busy({"process_state": "MQTT_WAIT_CONVOFF"}))
+        self.assertTrue(process_is_busy({"process_state": "IDLE", "motion_busy": True}))
+        self.assertFalse(process_is_busy({"process_state": "DONE"}))
+
+    def test_waiting_run_shows_steps_and_cancel(self):
         owner = make_owner()
-        render_status(owner, {"process_state": "STEP_2_DESCEND_A", "process_step": "2/5 MoveLinear",
-                              "process_elapsed_sec": 4.0})
-        self.assertEqual(owner.progress_panel.row_states(),
-                         ["ok", "ok", "busy", "pending", "pending", "pending"])
-        self.assertEqual(owner.status_process.text(), "Đang chạy")
-        self.assertIn("STEP_2_DESCEND_A", owner.status_process.toolTip())
-        self.assertNotIn("STEP_", owner.status_process_step.text())
+        render_status(owner, dict(WAITING, process_state="MQTT_WAIT_CONVOFF", mqtt_flow_active=True))
+        self.assertEqual(owner.progress_panel.row_states(), ["ok", "busy", "pending"])
+        self.assertEqual(owner.status_process.text(), "Đang chờ cảm biến")
+        owner.progress_panel.cancel_button.click()
+        self.assertEqual(owner.ros.calls, ["abort"])
 
     def test_abort_banner_is_vietnamese_with_raw_tooltip(self):
         owner = make_owner()
-        render_status(owner, {"process_state": "STEP_2_DESCEND_A"})
-        render_status(owner, {"process_state": "ABORTED", "process_step": "STEP_2_DESCEND_A",
-                              "process_error": "task aborted"})
-        self.assertFalse(owner.status_banner.isHidden())
+        render_status(owner, dict(run(step("a", "ok"), step("b", "bad")), process_state="ABORTED",
+                                  process_step="QT_2_HOME", process_error="task aborted"))
         self.assertIn("DỪNG TÁC VỤ", owner.status_banner.text())
         self.assertIn("task aborted", owner.status_banner.toolTip())
-        self.assertEqual(owner.progress_panel.row_states()[2], "bad")
 
-    MQTT_FAIL = {"process_state": "ERROR", "process_step": "EXPORT robot completed",
-                 "process_error": "Robot completed but CONVON publish failed",
-                 "mqtt_flow_active": False, "mqtt_flow_process": "export", "mqtt_flow_state": "ERROR",
-                 "mqtt_flow_last_event": "CONVON_PUBLISH_FAILED"}
-
-    def test_publish_failure_banner_and_seven_rows(self):
+    def test_failed_completion_is_only_claimed_for_an_mqtt_run(self):
         owner = make_owner()
-        render_status(owner, {"process_state": "MQTT_WAIT_CONVOFF", "mqtt_flow_active": True,
-                              "mqtt_flow_process": "export", "mqtt_flow_state": "WAIT_TRIGGER"})
-        render_status(owner, {"process_state": "STEP_5_HOME", "mqtt_flow_active": True,
-                              "mqtt_flow_process": "export", "mqtt_flow_state": "ROBOT_TASK"})
-        render_status(owner, self.MQTT_FAIL)
-        self.assertEqual(owner.progress_panel.row_states(), ["ok"] * 6 + ["bad"])
+        status = {"process_state": "ERROR", "process_step": "QT_3_HOME", "process_error": "arrival timeout",
+                  "mqtt_flow_last_event": "CONVON_PUBLISH_FAILED"}
+        render_status(owner, dict(run(step("a", "bad"), now=True), **status))
+        self.assertNotIn("Robot đã hoàn tất", owner.status_banner.text())
+        render_status(owner, dict(run(step("a", "bad"), now=False), **status))
         self.assertIn("Robot đã hoàn tất", owner.status_banner.text())
 
-    def test_later_manual_fault_is_not_shown_as_completed(self):
+    def test_holding_note_needs_a_confirmation_that_defaults_to_no(self):
         owner = make_owner()
-        render_status(owner, {"process_state": "MQTT_WAIT_CONVOFF", "mqtt_flow_active": True,
-                              "mqtt_flow_process": "export", "mqtt_flow_state": "WAIT_TRIGGER"})
-        render_status(owner, self.MQTT_FAIL)
-        render_status(owner, {"process_state": "IDLE", "mqtt_flow_active": False,
-                              "mqtt_flow_process": "export", "mqtt_flow_state": "ERROR",
-                              "mqtt_flow_last_event": "CONVON_PUBLISH_FAILED"})
-        self.assertEqual(len(owner.progress_panel.row_states()), 6)
-        stale = {"mqtt_flow_active": False, "mqtt_flow_process": "export", "mqtt_flow_state": "ERROR",
-                 "mqtt_flow_last_event": "CONVON_PUBLISH_FAILED"}
-        render_status(owner, dict(stale, process_state="STARTING"))
-        render_status(owner, dict(stale, process_state="STEP_3_MOVEJOINT_B_PRIME"))
-        render_status(owner, dict(stale, process_state="ERROR", process_step="STEP_3_MOVEJOINT_B_PRIME",
-                                  process_error="arrival timeout"))
-        self.assertEqual(owner.progress_panel.row_states(), ["ok", "ok", "ok", "bad", "pending", "pending"])
-        self.assertNotIn("Robot đã hoàn tất", owner.status_banner.text())
-        self.assertIn("bước 3/5", owner.status_banner.text())
-
-    def test_abort_requested_keeps_last_step(self):
-        owner = make_owner()
-        render_status(owner, {"process_state": "STEP_3_MOVEJOINT_B_PRIME"})
-        render_status(owner, {"process_state": "ABORT_REQUESTED"})
-        self.assertEqual(owner.progress_panel.row_states()[3], "warn")
+        status = {"process_state": "ABORTED", "cell": {"holding": {"by": "x"}}}
+        render_status(owner, dict(status, process_state="QT_4_TRAY_PLACE"))
+        self.assertTrue(owner.holding_box.isHidden())       # normal while a run is working
+        render_status(owner, status)
+        self.assertFalse(owner.holding_box.isHidden())
+        with patch("kr810_gui.ui.status_panel.QMessageBox.question", return_value=QMessageBox.No) as question:
+            owner.holding_button.click()
+            self.assertEqual(question.call_args.args[-1], QMessageBox.No)
+        self.assertEqual(owner.ros.calls, [])
+        with patch("kr810_gui.ui.status_panel.QMessageBox.question", return_value=QMessageBox.Yes):
+            owner.holding_button.click()
+        self.assertEqual(owner.ros.calls, ["empty"])
+        render_status(owner, {"process_state": "IDLE", "cell": {"holding": None}})
+        self.assertTrue(owner.holding_box.isHidden())
 
 
 if __name__ == "__main__":

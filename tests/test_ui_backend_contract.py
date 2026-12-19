@@ -41,11 +41,10 @@ class FreshnessContractTests(unittest.TestCase):
                 self.assertEqual(joint_feedback_stale(status), not joint_fresh)
 
     def test_robot_state_row_matches_state_is_fresh(self):
-        points = {"A": True, "A'": True, "B": True, "B'": True}
         for age in AGES:
             with self.subTest(age=age):
                 status, _, state_fresh = self._status_at(0.1, age)
-                rows = {c.key: c for c in evaluate_readiness(status, points, {}, None, "robot")}
+                rows = {c.key: c for c in evaluate_readiness(status)}
                 self.assertEqual(rows["robot_state"].state == "ok", state_fresh)
 
 

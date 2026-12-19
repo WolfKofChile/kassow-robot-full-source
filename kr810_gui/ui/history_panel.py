@@ -5,6 +5,7 @@ module never parses telemetry files itself and never commands the robot.
 """
 
 import os
+import re
 import time
 
 from PySide6.QtCore import Qt
@@ -20,7 +21,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .progress import step_index
 from .theme import STATE_COLORS, button, card, label
 
 STATUS_TEXT = {
@@ -29,7 +29,8 @@ STATUS_TEXT = {
     "aborted": ("Đã dừng", "warn"),
     "incomplete": ("Đang chạy", "busy"),
 }
-DIRECTION_TEXT = {"A_TO_B": "A → B", "B_TO_A": "B → A"}
+DIRECTION_TEXT = {"A_TO_B": "A → B", "B_TO_A": "B → A", "EXPORT": "Xuất", "IMPORT": "Nhập", "PROCESS": "Khác",
+                  "CAMERA_PICK": "Camera", "CAMERA_MOLD": "Thử khuôn"}
 MODE_TEXT = {"manual": "Chạy ngay", "mqtt": "MQTT"}
 COLUMNS = ("Lúc", "Chiều", "Chế độ", "Kết quả", "Giây", "Bước lỗi")
 
@@ -48,10 +49,11 @@ def failed_step_tooltip(row):
 
 
 def failed_step_text(step):
-    index = step_index(step)
-    if index:
-        return f"Bước {index}/5"
-    if index == 0:
+    """ "Bước 3" for a step of a list (QT_3_...) or of an old A/B cycle (STEP_3_...)."""
+    match = re.match(r"^(QT|STEP)_(\d+)_", str(step or "").upper())
+    if match:
+        return f"Bước {match.group(2)}" + ("/5" if match.group(1) == "STEP" else "")
+    if str(step or "").upper().startswith("PREFLIGHT"):
         return "Preflight"
     return str(step or "")
 
@@ -78,22 +80,23 @@ class HistoryPanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        summary_card, summary = card("Tổng quan (50 chu trình gần nhất)")
+        summary_card, summary = card("50 chu trình gần nhất")
         grid = QGridLayout()
         grid.setHorizontalSpacing(12)
         self.count_value = label("—", "BigValue")
         self.success_value = label("—", "BigValue")
         self.mean_value = label("—", "BigValue")
         for column, (title, value) in enumerate(
-            (("Chu trình", self.count_value), ("Thành công", self.success_value), ("TB chu trình", self.mean_value))
+            (("Chu trình", self.count_value), ("Thành công", self.success_value), ("Trung bình", self.mean_value))
         ):
             grid.addWidget(label(title, "Muted"), 0, column)
             grid.addWidget(value, 1, column)
         summary.addLayout(grid)
         layout.addWidget(summary_card)
 
-        table_card, table_layout = card("Lịch sử chu trình")
+        table_card, table_layout = card(None)
         top = QHBoxLayout()
+        top.addWidget(label("LỊCH SỬ", "CardTitle"))
         self.refresh_button = button("Làm mới", "ghost", "sm")
         self.refresh_button.clicked.connect(self.refresh)
         top.addStretch(1)
@@ -117,18 +120,14 @@ class HistoryPanel(QWidget):
 
         directory = getattr(self.ros, "telemetry_directory", lambda: None)()
         self.path_label = label(
-            f"Dữ liệu đo: {short_path(directory)}" if directory else "Telemetry đang tắt (KR810_TELEMETRY_ENABLED=0).",
+            f"Dữ liệu đo: {short_path(directory)}" if directory else "Chưa bật ghi lịch sử.",
             "Hint",
             wrap=True,
         )
+        # Off screen: the same text is the refresh button's tooltip (only "telemetry is off" stays visible).
         table_layout.addWidget(self.path_label)
-        table_layout.addWidget(
-            label(
-                "Phân tích đầy đủ (ISO 9283, độ trễ, CSV): scripts/analyze_telemetry.py",
-                "Hint",
-                wrap=True,
-            )
-        )
+        self.path_label.setVisible(not directory)
+        self.refresh_button.setToolTip(self.path_label.text() + "\nPhân tích đầy đủ: scripts/analyze_telemetry.py")
         layout.addWidget(table_card)
         layout.addStretch(1)
 

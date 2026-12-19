@@ -62,7 +62,8 @@ successful physical robot task.
 - `.env.local`: ignored machine-specific overrides and credentials
 - `.env.example`: safe configuration template
 - `kr810_gui/settings/`: source-controlled defaults
-- `~/.config/kr810_control/phase1_points.json`: safety-critical cell taught points
+- `~/.config/kr810_control/phase1_points.json`: old cell taught points (no longer read)
+- `~/.config/kr810_control/{processes/,tray.json,process_codes.json,cell_state.json}`: process lists and cell data
 - `models/kr810/`: project-local portable visualization model when present
 - `~/.config/kr810_control/mqtt_flow.json`: operator-selected MQTT trigger/completion route
 - `~/.local/share/kr810_control/telemetry/`: cycle telemetry (measurement data)

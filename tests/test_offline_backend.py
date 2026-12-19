@@ -288,3 +288,155 @@ class RobustnessTests(OfflineBackendTestCase):
                 self.assertTrue(tracker.set(state).applied)
             self.assertTrue(self.backend.reset_task())
             self.assertEqual(self.state(), "IDLE")
+
+
+class FakeReconfigurableTransport:
+    """Stands in for MqttTransport: records reconfigure calls, never opens a socket."""
+
+    def __init__(self, host="old", port=1):
+        self.host, self.port = host, port
+        self.client = object()
+        self.reconfigured = []
+        self.last_error = ""
+
+    def reconfigure(self, host, port):
+        self.reconfigured.append((host, port))
+        self.host, self.port = host, port
+        return True
+
+    def stop(self):
+        pass
+
+    def publish(self, topic, payload, *, qos=None, retain=False):
+        return True
+
+    def set_subscriptions(self, subscriptions):
+        return True
+
+
+class BrokerChangeTests(OfflineBackendTestCase):
+    def _real_core(self):
+        """Run RobotApplication's own set_mqtt_broker on the backend with a fake transport."""
+        from kr810_gui.application.core import RobotApplication
+        from kr810_gui.runtime.mqtt_broker_config import MqttBrokerRepository
+
+        self.backend.mqtt_transport = FakeReconfigurableTransport()
+        self.backend.mqtt_broker_repository = MqttBrokerRepository(Path(self._tmp.name) / "mqtt_broker.json")
+        return lambda host, port: RobotApplication.set_mqtt_broker(self.backend, host, port)
+
+    def test_broker_change_is_refused_offline(self):
+        ok, message = self.backend.set_mqtt_broker("10.0.0.1", 1883)
+        self.assertFalse(ok)
+        self.assertIn("offline", message)
+        self.assertTrue(self.backend.mqtt_connected)
+        status = self.backend._status_dict()
+        self.assertEqual((status["mqtt_host"], status["mqtt_port"]), ("loopback", 0))
+
+    def test_core_change_saves_and_reconnects(self):
+        set_broker = self._real_core()
+        ok, message = set_broker(" 10.60.227.155 ", "1883")
+        self.assertTrue(ok, message)
+        self.assertEqual(self.backend.mqtt_transport.reconfigured, [("10.60.227.155", 1883)])
+        self.assertEqual(self.backend.mqtt_broker_repository.load("x", 1), ("10.60.227.155", 1883))
+        self.assertFalse(self.backend.mqtt_connected)
+        status = self.backend._status_dict()
+        self.assertEqual((status["mqtt_host"], status["mqtt_port"]), ("10.60.227.155", 1883))
+
+    def test_core_change_refused_on_invalid_input(self):
+        set_broker = self._real_core()
+        ok, _ = set_broker("bad host", 1883)
+        self.assertFalse(ok)
+        self.assertEqual(self.backend.mqtt_transport.reconfigured, [])
+        self.assertFalse(self.backend.mqtt_broker_repository.path.exists())
+
+    def test_core_change_refused_while_process_armed(self):
+        set_broker = self._real_core()
+        self.backend.set_app_enabled(True)
+        self.assertTrue(self.backend.start_mqtt_pick_place_process("export", **demo_task_kwargs()))
+        ok, _ = set_broker("10.0.0.1", 1883)
+        self.assertFalse(ok)
+        self.assertEqual(self.backend.mqtt_transport.reconfigured, [])
+        self.assertFalse(self.backend.mqtt_broker_repository.path.exists())
+
+    def test_saved_broker_is_applied_before_start(self):
+        from kr810_gui.runtime.mqtt_broker_config import MqttBrokerRepository
+
+        repo = MqttBrokerRepository(Path(self._tmp.name) / "mqtt_broker.json")
+        repo.save("10.60.227.155", 1883)
+        self.backend.mqtt_broker_repository = repo
+        transport = FakeReconfigurableTransport(host="localhost", port=1883)
+        self.backend._apply_saved_mqtt_broker(transport)
+        self.assertEqual((transport.host, transport.port), ("10.60.227.155", 1883))
+        self.assertEqual(transport.reconfigured, [])     # only set, start() connects later
+
+
+class MqttTestSendTests(OfflineBackendTestCase):
+    def test_send_reaches_broker_non_retained_and_moves_conveyor(self):
+        self.backend.cell.conveyor_running = False
+        ok, message = self.backend.mqtt_test_publish("MASTER", "CONVON")
+        self.assertTrue(ok, message)
+        self.assertEqual(message, "MASTER = CONVON")
+        last = self.backend.broker.messages("MASTER")[-1]
+        self.assertEqual((last[1], last[3], last[4]), ("kr810_app", b"CONVON", False))
+        self.assertTrue(wait_until(lambda: self.backend.cell.conveyor_running, 2.0))
+        self.assertIn("MQTT test send: MASTER = CONVON", self.gui.text())
+
+    def test_test_send_uses_qos0_so_it_is_never_redelivered_later(self):
+        calls = []
+        publish = self.backend.mqtt_transport.publish
+
+        def spy(topic, payload, *, qos=None, retain=False):
+            calls.append((topic, payload, qos, retain))
+            return publish(topic, payload, qos=qos, retain=retain)
+
+        self.backend.mqtt_transport.publish = spy
+        self.assertTrue(self.backend.mqtt_test_publish("MASTER", "CONVOFF")[0])
+        self.assertEqual(calls, [("MASTER", "CONVOFF", 0, False)])
+
+    def test_trigger_payload_while_idle_does_not_move_robot(self):
+        ok, _ = self.backend.mqtt_test_publish("MASTER", "CONVOFF")
+        time.sleep(0.3)
+        self.assertTrue(ok)
+        self.assertEqual(self.backend.robot.motion_log, [])
+        self.assertEqual(self.state(), "IDLE")
+
+    def test_refused_while_armed(self):
+        self.backend.set_app_enabled(True)
+        self.assertTrue(self.backend.start_mqtt_pick_place_process("export", **demo_task_kwargs()))
+        before = len(self.backend.broker.messages("MASTER"))
+        ok, _ = self.backend.mqtt_test_publish("MASTER", "CONVOFF")
+        time.sleep(0.3)
+        self.assertFalse(ok)
+        self.assertEqual(len(self.backend.broker.messages("MASTER")), before)
+        self.assertEqual(self.state(), "MQTT_WAIT_CONVOFF")
+        self.assertEqual(self.backend.robot.motion_log, [])
+
+    def test_refused_during_run_startup(self):
+        self.backend.processes._running = True
+        try:
+            self.assertFalse(self.backend.mqtt_test_publish("MASTER", "CONVON")[0])
+        finally:
+            self.backend.processes._running = False
+        self.assertEqual(self.backend.broker.messages("MASTER"), [])
+
+    def test_invalid_topic_or_payload_is_refused(self):
+        for topic, payload in [
+            ("", "X"),
+            ("a/+", "X"),
+            ("a b", "X"),
+            ("warehouse/robot/command", "abort"),
+            ("MASTER", ""),
+            ("MASTER", "x" * 129),
+            ("MASTER", "a\nb"),
+        ]:
+            with self.subTest(topic=topic, payload=payload):
+                self.assertFalse(self.backend.mqtt_test_publish(topic, payload)[0])
+        sent = [m for m in self.backend.broker.messages() if m[1] == "kr810_app" and m[3] in (b"X", b"abort")]
+        self.assertEqual(sent, [])
+
+    def test_refused_when_disconnected(self):
+        self.backend.mqtt_connected = False
+        ok, message = self.backend.mqtt_test_publish("MASTER", "CONVON")
+        self.assertFalse(ok)
+        self.assertIn("broker", message)
+        self.assertEqual(self.backend.broker.messages("MASTER"), [])

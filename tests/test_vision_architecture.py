@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1] / "kr810_gui"
+WORKER_DIR = PACKAGE_ROOT / "vision" / "worker"
 FORBIDDEN_IN_VISION = (
     "PySide6", "rclpy", "paho", "ultralytics", "torch", "onnxruntime",
     "kr810_gui.application", "kr810_gui.tasks", "kr810_gui.robot", "kr810_gui.kord",
@@ -85,15 +86,56 @@ class VisionArchitectureTests(unittest.TestCase):
         files = vision_files()
         self.assertGreaterEqual(len(files), 6)
         for path in files:
+            # The camera-pick worker runs in the separate vision venv (python -I):
+            # it may use torch/ultralytics there, never Qt/ROS/MQTT/control code.
+            forbidden = FORBIDDEN_IN_VISION
+            if WORKER_DIR in path.resolve().parents:
+                forbidden = tuple(f for f in FORBIDDEN_IN_VISION if f not in ("ultralytics", "torch", "onnxruntime"))
             for name in absolute_imports(path.read_text(encoding="utf-8"), package_of(path)):
                 with self.subTest(file=path.name, module=name):
-                    self.assertFalse(matches(name, FORBIDDEN_IN_VISION))
+                    self.assertFalse(matches(name, forbidden))
 
     def test_control_packages_never_import_vision(self):
+        # Approved exception (camera-pick spec 2026-12-08): the application core
+        # drives the vision worker through its client and nothing else.
         for path in control_files():
+            rel = str(path.relative_to(PACKAGE_ROOT))
             for name in absolute_imports(path.read_text(encoding="utf-8"), package_of(path)):
-                with self.subTest(file=str(path.relative_to(PACKAGE_ROOT)), module=name):
+                if rel == "application/core.py" and matches(name, ("kr810_gui.vision.worker_client",)):
+                    continue
+                with self.subTest(file=rel, module=name):
                     self.assertFalse(matches(name, ("kr810_gui.vision", "kr810_gui.settings.vision")))
+
+    def importers_of(self, prefixes):
+        found = set()
+        for path in sorted(PACKAGE_ROOT.rglob("*.py")):
+            names = absolute_imports(path.read_text(encoding="utf-8"), package_of(path))
+            if any(matches(name, prefixes) for name in names):
+                found.add(str(path.relative_to(PACKAGE_ROOT)))
+        return found
+
+    def test_only_task_and_core_import_camera_pick(self):
+        users = {u for u in self.importers_of(("kr810_gui.camera_pick",)) if not u.startswith("camera_pick/")}
+        self.assertTrue(users <= {"tasks/camera_pick.py", "tasks/camera_pick_wizard.py", "application/core.py",
+                                  "application/camera_pick_wizard.py", "application/camera_pick_combined.py",
+                                  "application/calibration_check.py", "application/process_control.py",
+                                  "ui/camera_pick_panel.py"}, users)
+
+    def test_worker_client_used_only_by_application(self):
+        users = self.importers_of(("kr810_gui.vision.worker_client",)) - {"vision/worker_client.py"}
+        self.assertTrue(users <= {"application/core.py", "offline/backend.py", "ui/camera_pick_panel.py"}, users)
+
+    def test_nothing_imports_the_worker_package(self):
+        users = {u for u in self.importers_of(("kr810_gui.vision.worker",)) if not u.startswith("vision/worker/")}
+        self.assertEqual(users, set())
+
+    def test_camera_pick_package_imports_numpy_only(self):
+        for path in sorted((PACKAGE_ROOT / "camera_pick").rglob("*.py")):
+            for name in absolute_imports(path.read_text(encoding="utf-8"), package_of(path)):
+                with self.subTest(file=path.name, module=name):
+                    self.assertFalse(matches(name, ("PySide6", "rclpy", "paho", "cv2", "torch", "ultralytics",
+                                                    "kr810_gui.vision", "kr810_gui.robot", "kr810_gui.ros",
+                                                    "kr810_gui.application", "kr810_gui.mqtt", "kr810_gui.ui")))
 
     def test_settings_vision_has_no_runtime_imports(self):
         path = PACKAGE_ROOT / "settings" / "vision.py"

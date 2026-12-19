@@ -7,7 +7,7 @@ Proposal: [proposals/2026-11-05-camera-yolo-integration.md](proposals/2026-11-05
 
 | Topic | Decision |
 |---|---|
-| Role | **Observe only.** No coordinates or commands reach the robot. Nothing in `application/`, `tasks/`, `robot/`, `kord/`, `mqtt/` imports `vision/` (contract test). |
+| Role | **Observe only**, with one approved exception: the camera-pick path ([spec](superpowers/specs/2026-12-08-camera-pick-design.md)). There, `application/core.py` drives the separate-venv worker through `vision/worker_client.py` (pixels only), and the pure-NumPy `camera_pick/` package turns pixels into robot targets behind its own gates. Nothing else in `application/`, `tasks/`, `robot/`, `kord/`, `mqtt/` imports `vision/` (contract test). |
 | Detector runtime | Ultralytics YOLO for research. The `Detector` abstraction keeps ONNX Runtime as a drop-in alternative (`KR810_VISION_DETECTOR=onnx`). |
 | Classes / dataset | **Not defined yet.** Classes are configuration (`KR810_VISION_CLASSES`). Unknown ids are shown as `class_<id>`. No training data is assumed. |
 | Environments | The ROS 2 Humble / app Python keeps NumPy 1.21.5, OpenCV 4.5.4 and PySide6 unchanged. YOLO dependencies live in a **separate virtualenv** (`scripts/setup_vision_env.sh`, `requirements-vision.txt`, no system site-packages) and will run in a **worker process** (V2). |

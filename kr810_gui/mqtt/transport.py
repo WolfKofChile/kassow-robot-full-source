@@ -1,6 +1,7 @@
 """Paho MQTT network transport with no workflow or robot knowledge."""
 
 import json
+import threading
 
 try:  # Paho is required on the lab machine; offline tools run without it.
     import paho.mqtt.client as mqtt
@@ -47,6 +48,7 @@ class MqttTransport:
         self._message_callback = None
         self.connected = False
         self.last_error = ""
+        self._retiring = None
 
     @property
     def client(self):
@@ -76,9 +78,10 @@ class MqttTransport:
             client.on_connect = self._on_connect
             client.on_disconnect = self._on_disconnect
             client.on_message = self._on_message
+            # Current client before its loop starts: callbacks of any other client are ignored.
+            self._client = client
             client.connect_async(self.host, self.port, self.keepalive)
             client.loop_start()
-            self._client = client
             self.last_error = ""
             return True
         except Exception as exc:
@@ -88,6 +91,8 @@ class MqttTransport:
             return False
 
     def _on_connect(self, client, userdata, flags, rc):
+        if client is not self._client:  # late event of a client replaced by reconfigure()
+            return
         self.connected = rc == 0
         if self.connected:
             for topic in self.subscriptions:
@@ -96,6 +101,8 @@ class MqttTransport:
             self._connect_callback(rc)
 
     def _on_disconnect(self, client, userdata, rc):
+        if client is not self._client:
+            return
         self.connected = False
         if callable(self._disconnect_callback):
             self._disconnect_callback(rc)
@@ -145,6 +152,37 @@ class MqttTransport:
         except Exception as exc:
             self.last_error = f"{type(exc).__name__}: {exc}"
             return False
+
+    def reconfigure(self, host, port):
+        """Drop the current connection and connect asynchronously to ``host:port``.
+
+        Subscriptions are kept and re-applied on connect. Returns the start result.
+        """
+        old = self._client
+        self._client = None
+        self.connected = False
+        if old is not None:
+            # loop_stop() joins the network thread, which may sit in a 5 s connect to an
+            # unreachable address: retire the old client off the caller's (GUI) thread.
+            self._retiring = threading.Thread(
+                target=self._stop_client, args=(old,), daemon=True, name="mqtt-retire"
+            )
+            self._retiring.start()
+        self.host = str(host)
+        self.port = int(port)
+        return self.start()
+
+    @staticmethod
+    def _stop_client(client):
+        try:
+            client.loop_stop()
+        except Exception:
+            pass
+        finally:
+            try:
+                client.disconnect()
+            except Exception:
+                pass
 
     def stop(self):
         client = self._client

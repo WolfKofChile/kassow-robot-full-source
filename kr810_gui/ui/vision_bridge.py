@@ -47,9 +47,8 @@ def chip_value(snapshot, compact=False):
     tooltip = (
         ("Dữ liệu giả lập — không phải kết quả nhận dạng thật.\n" if simulated else "")
         + f"Nguồn: {snapshot.source_id} · detector: {snapshot.detector}\n"
-        f"Suy luận {snapshot.inference_ms:.1f} ms · độ trễ {snapshot.latency_ms:.0f} ms · "
-        f"bỏ {snapshot.dropped_frames} khung\n"
-        "Chỉ quan sát — không điều khiển robot."
+        f"{snapshot.inference_ms:.1f} ms · trễ {snapshot.latency_ms:.0f} ms · "
+        f"bỏ {snapshot.dropped_frames} khung"
         + (f"\n{snapshot.message}" if snapshot.message else "")
     )
     return value, state, tooltip

@@ -16,6 +16,7 @@ Safety properties:
 """
 
 import os
+import tempfile
 import threading
 import time
 from types import SimpleNamespace
@@ -28,6 +29,7 @@ from .robot_sim import (
     LoopbackBroker,
     SimulatedCell,
     SimulatedGripperClient,
+    SimulatedJogFrameClient,
     SimulatedKord,
     SimulatedMotionAdapter,
     SimulatedRobot,
@@ -47,6 +49,12 @@ class OfflineBackend(RobotApplication):
         mqtt_flow_repository=None,
         telemetry_dir=None,
         seed=None,
+        camera_pick_enabled=None,
+        camera_pick_calibration_path=None,
+        camera_pick_measure=None,
+        camera_pick_worker_factory=None,
+        camera_pick_speeds_path=None,
+        process_dir=None,
     ):
         self.broker = LoopbackBroker()
         self.robot = SimulatedRobot(
@@ -62,9 +70,17 @@ class OfflineBackend(RobotApplication):
             ros_motion=SimulatedMotionAdapter(self.robot),
             gripper_client=SimulatedGripperClient(self.robot),
             gripper_request_factory=SimpleNamespace,
+            jog_frame_client=SimulatedJogFrameClient(self.robot),
+            jog_frame_request_factory=SimpleNamespace,
             mqtt_transport=self.broker.client("kr810_app"),
             mqtt_flow_repository=mqtt_flow_repository,
             telemetry=self._offline_telemetry(telemetry_dir),
+            camera_pick_enabled=camera_pick_enabled,
+            camera_pick_calibration_path=camera_pick_calibration_path,
+            camera_pick_measure=camera_pick_measure,
+            camera_pick_worker_factory=camera_pick_worker_factory,
+            camera_pick_speeds_path=camera_pick_speeds_path,
+            process_dir=self._offline_process_dir(process_dir),
         )
         self.time_scale = max(0.01, float(time_scale))
         if self.time_scale != 1.0:
@@ -88,6 +104,21 @@ class OfflineBackend(RobotApplication):
         )
         self.cell.start()
         self._register_pose_dict(DEMO_POINTS)
+        self._register_camera_pick_pose()
+
+    def _register_camera_pick_pose(self):
+        """MoveJoint to the calibrated capture joints lands on its pendant TCP/RPY in the simulator."""
+        cal, _ = self._camera_pick_calibration()
+        if cal is not None:
+            self.robot.register_pose(list(cal.capture_joints), cal.capture_tcp.tolist(), cal.capture_rpy.tolist())
+
+    def _offline_process_dir(self, process_dir):
+        # Never the operator's real lists: an explicit folder, the sandbox, or a throw-away one.
+        directory = process_dir or os.environ.get("KR810_PROCESS_DIR")
+        if not directory:
+            self._temporary_process_dir = tempfile.TemporaryDirectory(prefix="kr810_offline_")
+            directory = self._temporary_process_dir.name
+        return directory
 
     @staticmethod
     def _offline_telemetry(telemetry_dir):
@@ -106,6 +137,9 @@ class OfflineBackend(RobotApplication):
 
     def _publish_jog_velocities(self, jsvel):
         self.robot.set_jog(jsvel)
+
+    def _publish_jog_linear_velocities(self, vel):
+        self.robot.set_jog_linear(vel)
 
     def _register_pose_dict(self, points):
         for joints_key, tcp_key in (
@@ -134,6 +168,10 @@ class OfflineBackend(RobotApplication):
             }
         )
         return super().run_phase1_pick_place(point_a, point_b, speed, **kwargs)
+
+    def set_mqtt_broker(self, host, port):
+        """The offline backend always uses its in-memory broker."""
+        return False, "chế độ offline dùng broker nội bộ"
 
     def simulate_trigger(self, retained=False):
         """Publish the configured trigger as the simulated ESP32 would."""

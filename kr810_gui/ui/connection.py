@@ -28,8 +28,7 @@ def _kord(status):
     age = _age(status.get("joint_feedback_age"))
     age_text = "—" if age is None else f"{age * 1000:.0f} ms"
     tooltip = (
-        "Phản hồi khớp trực tiếp từ robot (bắt buộc cho MoveJoint tự động).\n"
-        f"Nguồn hiển thị khớp: {source} · mẫu mới nhất {age_text}"
+        f"Phản hồi khớp trực tiếp: {source} · mẫu mới nhất {age_text}"
     )
     if "kord_live" not in status:
         return "—", "idle", tooltip
@@ -47,7 +46,7 @@ def _mqtt(status):
 
 
 def _tp(status):
-    tooltip = "Master Speed trên Teach Pendant (chỉ hiển thị, không phải giới hạn của ứng dụng)."
+    tooltip = "Master Speed trên Teach Pendant."
     pct = status.get("master_speed_pct")
     if pct is None:
         return "—", "idle", tooltip

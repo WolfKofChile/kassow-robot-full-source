@@ -11,6 +11,7 @@ from PySide6.QtCore import QCoreApplication, Qt, QTranslator
 from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout
 
 ASSET_DIR = Path(__file__).resolve().parent / "assets"
+TOOL_COLUMN_PX = 440        # right-hand tab column: the run tab's content fits beside its scroll bar
 
 
 # ---------------------------------------------------------------------------
@@ -186,6 +187,18 @@ QTabBar::tab {{
 QTabBar::tab:hover {{ color: {TEXT}; }}
 QTabBar::tab:selected {{ color: {TEXT}; border-bottom: 2px solid {ACCENT}; }}
 
+QPushButton#TabButton {{
+    background: transparent; color: {TEXT_MUTED}; padding: 7px 2px; border: none; border-radius: 0;
+    border-bottom: 2px solid {BORDER}; font-size: 12px; font-weight: 700;
+}}
+QPushButton#TabButton:hover {{ color: {TEXT}; }}
+QPushButton#TabButton:checked {{ color: {TEXT}; border-bottom: 2px solid {ACCENT}; }}
+
+QPushButton#SlotButton {{ padding: 10px 2px; font-size: 12px; font-weight: 700; color: {TEXT_MUTED}; }}
+QPushButton#SlotButton[state="ok"] {{ color: #86efac; background: #0f2a1b; border-color: #1f5a37; }}
+QPushButton#SlotButton[state="warn"] {{ color: #fcd34d; background: #2d230d; border-color: #6b531a; }}
+QPushButton#SlotButton[state="busy"] {{ color: #bfdbfe; background: #10213f; border: 2px solid {ACCENT}; }}
+
 /* Log + scroll ------------------------------------------------------------- */
 QTextEdit#Log {{
     background: {BG}; border: 1px solid {BORDER}; border-radius: 8px;
@@ -283,6 +296,12 @@ def label(text="", object_name=None, parent=None, wrap=False):
     if wrap:
         widget.setWordWrap(True)
     return widget
+
+
+def show_text(widget, text):
+    """Set a label's text and hide it while empty, so an empty line takes no room."""
+    widget.setText(text)
+    widget.setVisible(bool(text))
 
 
 def chip(text, state="idle", parent=None):

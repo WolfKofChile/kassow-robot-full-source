@@ -32,7 +32,7 @@ class ConnectionChipTests(unittest.TestCase):
         text, state, tooltip = chips["tp"]
         self.assertIn("100%", text)
         self.assertEqual(state, "idle")
-        self.assertIn("chỉ hiển thị", tooltip)
+        self.assertIn("Teach Pendant", tooltip)
         self.assertIn("—", connection_chips({})["tp"][0])
 
     def test_empty_status_is_unknown_not_ok(self):

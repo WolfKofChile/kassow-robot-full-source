@@ -30,12 +30,36 @@ Defaults:
 | Robot task finished, resume conveyor (completion) | `MASTER` | `CONVON` (plain text) | app -> conveyor |
 
 ```text
-operator presses EXPORT (or IMPORT) and confirms   -> state WAIT_CONVOFF
+operator confirms an EXPORT (or IMPORT) list       -> gripper opens (acknowledged)
+  -> state WAIT_CONVOFF (default 180 s, 30-600 s in the GUI)
+  -> app sends export, non-retained: the warehouse brings the tray out
+     (mode "App gửi lệnh"; in "Kho tự gửi lệnh" it only waits and sends no warehouse command at all)
   -> receive fresh, non-retained MASTER = CONVOFF   -> state ROBOT_TASK
-  -> PickPlaceTask A -> B   (IMPORT: B -> A)
-  -> success: app publishes MASTER = CONVON         -> state DONE
-  -> failure / abort: no CONVON is published        -> state ERROR / ABORTED
+  -> the steps of the list
+  -> success: app sends RFID, 0.5 s, import (tray back into the same cell), then CONVON -> state DONE
+  -> failure / abort (in the list or while returning): no further command, no CONVON -> state ERROR / ABORTED
 ```
+
+Warehouse commands (tab *MQTT* → *Kho*, `warehouse.json`; specs
+`docs/superpowers/specs/2026-12-18-warehouse-cell-commands-design.md` (format) and
+`2026-12-19-warehouse-return-tray-design.md` (when)). The operator picks the cell in the run
+tab (Trái/Phải + number 1–99); station letter, station number, topic and sensor wait are set once. Cell =
+letter + `L`/`R` + 2 digits, e.g. `GR70`. With station 7:
+
+XUẤT HÀNG and NHẬP HÀNG send the same commands; only the robot's list differs (IMPORT drops an item into the empty
+tray, EXPORT takes the item out of the full tray).
+
+| When | Sent, in order | Meaning |
+|---|---|---|
+| Start (before CONVOFF) | `0720GR700000` | `0` command · `7` station · `2` export · `0` none · source `GR70` · destination `0000`: the tray comes out |
+| End (every step finished) | `0000GR700000`, then `07100000GR70` 0.5 s later, then `CONVON` | RFID write of cell `GR70`; `1` import, source `0000`, destination `GR70`: the tray goes back through the RFID reader into the same cell |
+
+No reply is awaited. ABORT/RESET between RFID and import stops the import and the CONVON (ABORTED); a failed
+publish stops the run with "chưa trả khuôn về kho" (ERROR, no CONVON) and nothing is retried. A robot failure or
+abort during the list sends no end command: the tray stays on the conveyor for the operator. Feedback from the AGV/warehouse (first character `1`, fourth `1` success / `2` error)
+is not read yet. A generated command equal to a conveyor signal is refused. On first start the old
+`process_codes.json` lends only its mode, topic and wait; its codes are ignored. A `CONVON` from someone else while the robot is working stops the
+run before its next step. "Chạy ngay" publishes nothing. Remote `pick_place` / `pick_place_reverse` are refused.
 
 Rules enforced by the application core (`application/core.py`):
 
@@ -43,16 +67,29 @@ Rules enforced by the application core (`application/core.py`):
 - A retained trigger is rejected, so a stale broker value can never start motion after reconnect.
 - Any other payload on the trigger topic (including the app's own completion echo) is ignored.
 - APP ENABLE must still be on when the trigger arrives; preflight (SystemState, direct KORD, MoveJoint, MoveLinear, gripper services) runs before any motion.
-- If no trigger arrives within `KR810_MQTT_CONVOFF_TIMEOUT_SEC` (default 120 s) the armed process fails.
+- If no trigger arrives within the wait time the armed process fails.
 - The completion message is published (non-retained) only after the robot task completed with physical arrival feedback. A fault or abort never publishes it.
 - ABORT while the job is only waiting for its trigger ends the process in `ABORTED` (RESET required). RESET while waiting cancels the armed job, so a later trigger cannot start it.
-- Arming EXPORT/IMPORT and starting the cycle both require the robot to be near HOME or the source approach pose (start-pose gate).
+- Arming EXPORT/IMPORT and starting the cycle both require the robot to be at HOME (start-pose gate, 3°).
 - Decisions are made by the explicit state machine `application/mqtt_workflow.py` (`IDLE → WAIT_CONVOFF → ROBOT_TASK → DONE | ERROR | ABORTED`).
 
 Known limitations of this flow (accepted for the lab):
 
 - The trigger carries no job ID or timestamp, so the app cannot reject a delayed (non-retained) message or identify its sender. Any client allowed to publish on the trigger topic can start an armed task. Restrict broker access (authentication/ACL) on shared networks.
 - The trigger is a detection event, not physical proof that the conveyor has stopped.
+
+## Broker address and test send (MQTT tab, spec 2026-12-18)
+
+- **Broker**: the operator types IP/host + port and presses "Kết nối" (confirmed). The address is validated
+  (IPv4 or hostname, port 1-65535), saved to `~/.config/kr810_control/mqtt_broker.json` (overrides
+  `KR810_MQTT_HOST/PORT`; a corrupt file falls back to them with a warning) and applied live: the client is
+  stopped and connects asynchronously to the new address with the same subscriptions. Offline: not editable.
+- **Test send** ("Gửi MQTT thử", for trying the conveyor): topic + payload, quick-fill with the route's completion /
+  trigger payloads, last 5 sends with ✓/✗. Always non-retained; topic/payload use the route validators (no `+`/`#`,
+  not under `KR810_MQTT_PREFIX/`, payload ≤ 128 chars). Logged as `MQTT test send: topic = payload → ok|failed`.
+- Both are refused while a run is starting, armed or running (`ProcessControl.busy()`), so a manual `CONVOFF`
+  can never start an armed EXPORT/IMPORT and a manual `CONVON` can never interrupt one. With the robot idle a
+  manual `CONVOFF` is ignored by the app (no armed run) and only reaches the conveyor.
 
 ## Status and manual command topics
 

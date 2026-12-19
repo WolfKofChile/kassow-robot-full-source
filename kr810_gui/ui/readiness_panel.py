@@ -13,11 +13,10 @@ from .widgets import ElidedLabel, StatusMark
 
 class ReadinessPanel:
     TITLE = "Điều kiện chạy"
-    FOOTNOTE = "Chỉ là điều kiện phần mềm. Luôn quan sát trạm và giữ E-STOP trong tầm tay."
 
     def __init__(self, parent=None):
         self.frame, layout = card(self.TITLE, parent, spacing=6)
-        self.summary = label("Chưa đủ dữ liệu để đánh giá", "Banner", parent, wrap=True)
+        self.summary = label("Chưa đủ dữ liệu", "Banner", parent, wrap=True)
         set_state(self.summary, "idle")
         summary_row = QHBoxLayout()
         summary_row.setSpacing(6)
@@ -35,7 +34,6 @@ class ReadinessPanel:
         self._grid.setVerticalSpacing(5)
         self._grid.setColumnStretch(1, 1)
         layout.addLayout(self._grid)
-        layout.addWidget(label(self.FOOTNOTE, "Caption", parent, wrap=True))
         self._rows = {}
         self._parent = parent
 
@@ -64,20 +62,14 @@ class ReadinessPanel:
             detail.set_full_text(check.detail, tooltip)
             name.setToolTip(tooltip)
             set_state(detail, check.state)
-            for widget in (mark, name, detail):
-                widget.setVisible(True)
             seen.add(check.key)
-        for key, widgets in self._rows.items():
-            if key not in seen:
-                for widget in widgets:
-                    widget.setVisible(False)
         state, text = summarize(checks)
         self.summary.setText(text)
         set_state(self.summary, state)
         self._states = {check.key: check.state for check in checks}
-        all_good = state == "ok"
-        self.details_button.setVisible(all_good)
-        self._set_rows_hidden(all_good and not self._operator_expanded, seen)
+        self._attention = {c.key for c in checks if c.state in ("bad", "warn")
+                           or (c.state == "pending" and c.key != "services")}
+        self._set_rows_hidden(not self._operator_expanded, seen)
 
     def _toggle_details(self):
         self._operator_expanded = not self._operator_expanded
@@ -87,8 +79,10 @@ class ReadinessPanel:
         self._rows_hidden = hidden
         self.details_button.setText("Thu gọn" if not hidden else "Chi tiết")
         for key, widgets in self._rows.items():
+            show = key in keys and (not hidden or key in self._attention)
             for widget in widgets:
-                widget.setVisible(not hidden and key in keys)
+                if widget.isHidden() == show:   # no show-then-hide: that would re-lay out the tab every tick
+                    widget.setVisible(show)
 
     def rows_hidden(self):
         return self._rows_hidden

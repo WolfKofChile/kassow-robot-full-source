@@ -141,12 +141,16 @@ class MqttWorkflow:
             return dict(self._timestamps)
 
     # ------------------------------------------------------------------
-    def arm(self, process, route, robot_kwargs, timeout_sec):
-        """Arm EXPORT/IMPORT. Returns ``(ok, reason_or_job_id)``."""
+    def arm(self, process, route, robot_kwargs, timeout_sec, task_name=None):
+        """Arm EXPORT/IMPORT. Returns ``(ok, reason_or_job_id)``.
+
+        ``task_name``: the robot task that completes this job (an operator-built process);
+        None = the legacy A/B route of that process.
+        """
         key = str(process).strip().lower()
         if key not in PROCESSES:
             return False, f"unsupported process {process!r}"
-        prefix, direction, task_name = PROCESSES[key]
+        prefix, direction, legacy_task = PROCESSES[key]
         with self._lock:
             if self._active:
                 return False, f"{self._process} job {self._job_id} is already active"
@@ -154,11 +158,12 @@ class MqttWorkflow:
             self._process = key
             self._job_id = f"{prefix}_{time.strftime('%Y%m%d_%H%M%S', time.localtime(self._wall_time()))}"
             self._route = route
-            self._task_name = task_name
+            self._task_name = legacy_task if task_name is None else str(task_name)
             self._deadline = self._monotonic() + float(timeout_sec)
             self._last_event = ""
             kwargs = dict(robot_kwargs)
-            kwargs["direction"] = direction
+            if task_name is None:
+                kwargs["direction"] = direction
             self._robot_kwargs = kwargs
             self._timestamps = {}
             self._stamp("armed")

@@ -4,13 +4,13 @@
 
 The reviewed detect-only firmware uses:
 
-- broker `10.60.200.200:1883`;
-- GPIO13 with active level `LOW`;
+- broker `10.60.227.155:1883` (anonymous);
+- GPIO27 with active level `HIGH` (NPN sensor -> relay NO switches 3V3 in), `INPUT_PULLDOWN`;
 - debounce of 100 ms;
 - a non-retained route `MASTER` / `CONVOFF`;
 - no initial publication at boot and no `OFF` publication;
 - one successful publication per new clear-to-detected object;
-- optional compile-time MQTT authentication through `MQTT_USE_AUTH`.
+- no MQTT authentication (client ID only) and no outputs (the valve/piston relay was removed 2026-12-18).
 
 A detection pending during disconnection is delivered after reconnect only
 while the debounced sensor remains detected. A stable clear cancels it.

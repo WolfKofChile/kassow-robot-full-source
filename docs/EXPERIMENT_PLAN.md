@@ -92,6 +92,22 @@ pkill -CONT -f kord_joint_stream     # cho chạy lại
 | T5.4 | Chu trình lỗi (ví dụ T1) trong chế độ MQTT | **Không** có `CONVON` | ☐ |
 | T5.5 | Tần suất `warehouse/robot/status` | ~1 Hz khi đứng yên, cập nhật ngay khi trạng thái đổi | ☐ |
 
+### T6 — Điều khiển XYZ (S3–S5) — chỉ chạy khi đã được phê duyệt
+
+Master Speed thấp (≤ 25 %), vùng làm việc trống, tay trên E-stop. Kết quả offline
+(`tests/test_offline_xyz.py`) **không** phải số đo trên robot.
+
+| Bước | Thao tác | Kỳ vọng | Đạt |
+|---|---|---|---|
+| T6.1 | Gần HOME, bước XYZ Z+ 5 mm (MoveLinear) ×3 liên tiếp | Mỗi bước tới đích; hướng tool **không** đổi giữa các bước (log `Cartesian BASE step`); nút XYZ mờ khi đang chạy | ☐ |
+| T6.2 | Bấm Z+ khi robot vừa được jog bằng Teach Pendant (chưa đứng yên) | Từ chối *"not settled"*, không có MoveLinear | ☐ |
+| T6.3 | Đưa robot (bằng Teach Pendant) gần tư thế duỗi thẳng, bấm bước hướng ra xa thêm | Từ chối *"singularity guard"* hoặc giới hạn 10 mm/s kèm cảnh báo; **không** còn tiếng "click" | ☐ |
+| T6.4 | Chỉ sau khi S2 PASS và đặt `KR810_TOOL_OFFSET_MM`: chọn "MoveJoint qua IK", bước X+ 2 mm | MoveJoint ≤ 10 deg/s; TCP thực lệch đích ≤ 2 mm; nếu lệch hơn → chế độ tự tắt | ☐ |
+| T6.5 | Jog TCP X+ (giữ 1 s), nhả | Khung BASE được xác nhận trước (log), robot chạy theo X của BASE, dừng khi nhả | ☐ |
+| T6.6 | Giữ jog TCP rồi Alt+Tab / kéo chuột ra khỏi nút | Jog dừng (dead-man) | ☐ |
+| T6.7 | Trên Teach Pendant chọn khung jog TCP, rồi jog TCP X+ trong ứng dụng | Ứng dụng chọn lại BASE trước khi chạy; hướng chuyển động theo BASE | ☐ |
+| T6.8 | Jog TCP về phía tư thế duỗi thẳng | Tốc độ giảm dần, jog dừng ở condition ≥ 30 với thông báo dùng jog khớp | ☐ |
+
 ---
 
 ## Phần B — Thực nghiệm phục vụ luận văn
@@ -168,6 +184,94 @@ python3 scripts/analyze_telemetry.py ~/kr810_data/20261105_raw \
 Mỗi file chu trình (`<ngày>/<cycle_id>.jsonl`) chứa: metadata (chiều, chế độ, job, tốc độ, điểm
 dạy, HOME, route MQTT), sự kiện bước, kết quả từng MoveJoint/MoveLinear (mục tiêu, phản hồi đo,
 sai số, thời gian), gripper, mốc MQTT và mẫu khớp/TCP 20 Hz.
+
+## T7 — Gắp theo camera, giai đoạn 1 (dừng ở điểm gắp)
+
+Điều kiện: `KR810_CAMERA_PICK=1`, đã cài hiệu chuẩn (`scripts/import_camera_pick_calibration.py`),
+app camera Tkinter đã tắt (chỉ một chương trình được mở camera), Master Speed ≤ 25 %, E-stop trong tầm
+tay, gripper rỗng. Kết quả offline không phải số đo trên robot.
+
+| Bước | Thao tác | Kỳ vọng | Đạt |
+|---|---|---|---|
+| T7.1 | Mở tab "Camera gắp", bật "Xem camera trực tiếp" (không chạy) | Trạng thái camera "ready"; ảnh có hai đường mảnh trục X/Y robot cắt qua tâm camera, dòng "Tâm gripper so với tâm camera", "Trục robot lệch trục ảnh"; hình chạy đều (~10 khung/giây). Ở app camera: vật có hai đường nét đứt chiếu xuống hai trục, số X/Y ở chân — trùng số với app robot | ☐ |
+| T7.2 | Robot ở tư thế khác HOME/tư thế chụp > 3°, bấm nút | Bị từ chối "not at a known start pose", robot đứng yên | ☐ |
+| T7.3 | Đĩa đúng chỗ chuẩn, chạy; bấm DỪNG TÁC VỤ ngay khi tới tư thế chụp | Dừng (ABORTED), không có MoveLinear nào sau đó | ☐ |
+| T7.4 | Đĩa lệch ~15 mm; chạy đủ | Kiểm tra ≤ 1 mm sau ≤ 3 lần; dừng ở Z 95 đồng tâm (nhìn bằng mắt); gripper không đóng | ☐ |
+| T7.5 | Đĩa lệch > 120 mm theo X (hoặc > 25 mm theo Y) | Dừng ở CAM_3_LIMITS tại tư thế chụp | ☐ |
+| T7.6 | Che hoặc lấy đĩa đi rồi chạy | Dừng ở CAM_2_MEASURE "only n/15 fresh frames…", robot ở tư thế chụp | ☐ |
+| T7.6b | Xoay nhẹ gá camera (hoặc đưa robot lệch tư thế chụp vài mm bằng pendant rồi để app tự MoveJoint) — hoặc dùng ảnh nền chuẩn cũ | Dừng ở CAM_2_MEASURE "fixed background differs…", robot đứng ở tư thế chụp | ☐ |
+| T7.7 | 10 vị trí đĩa khác nhau trong giới hạn | Ghi độ lệch còn lại và đánh giá đồng tâm từng lần vào nhật ký | ☐ |
+| T7.8 | Trình "Hiệu chỉnh workspace" đầy đủ ở workspace hiện tại (giữ tư thế chụp): lưu điểm gắp chuẩn → chụp chuẩn → đo tỉ lệ → lưu; rồi 1 lần gắp kiểm chứng → xác nhận | Pixel chuẩn trong ~3 px và tỉ lệ trong ~2 % so với v4; giới hạn gợi ý một phía (+X nhỏ, −X lớn); nút chạy hiện "CHƯA KIỂM CHỨNG" tới khi xác nhận; file cũ có bản `.bak-*` | ☐ |
+| T7.9 | Trong T7.8 bấm DỪNG TÁC VỤ giữa lúc đo tỉ lệ | Robot dừng, bản nháp giữ pixel chuẩn, chưa có tỉ lệ, file hiệu chuẩn không đổi | ☐ |
+| T7.10 | Trình hiệu chỉnh → "Đo tỉ lệ" ở tư thế chụp hiện tại (J7 −164.38); đọc hộp xác nhận trước khi chạy | Hộp hiện các đoạn dịch (mong đợi ±40 mm mỗi hướng) và thời gian ~45 s; tỉ lệ X ≈ 2.70, Y ≈ 2.72 px/mm; "Trục robot lệch trục ảnh" < 0.3°; sai số khớp ≤ 1.5 px | ☐ |
+| T7.11 | Lưu + xác nhận hiệu chuẩn của T7.10; đĩa lệch xa (≈ 100 mm theo X); chạy "Tới vị trí gắp (camera)" | Ảnh kiểm tra 1 đã ĐẠT (tâm vật cách tâm camera ≤ 1 mm); khi dừng ở điểm gắp gripper đồng tâm | ☐ |
+| T7.12 | Đĩa gần đúng chỗ chuẩn; chạy | Bước kiểm tra dịch ~5 mm; ảnh kiểm tra: "Vật so với tâm camera" ≤ 1 mm trên màn hình; gắp đồng tâm | ☐ |
+| T7.13 | Tab "Camera gắp" → "Tốc độ": dịch ngang 20 mm/s, hạ 10 mm/s; chạy | Hộp xác nhận ghi 20 / 10 mm/s; robot đi chậm thấy rõ; telemetry `cycle_start` có `speeds` đúng số | ☐ |
+| T7.14 | Khởi động lại app sau T7.13 | Các ô tốc độ giữ 20 / 10; log không có cảnh báo tốc độ | ☐ |
+
+**Thủ công → "Đi tới"** (đặc tả `docs/superpowers/specs/2026-12-11-manual-go-to-design.md`). Master Speed thấp, chỗ trống, tay ở E-STOP. DỪNG TÁC VỤ **không dừng được đoạn đang chạy**.
+
+| ID | Thao tác | Kết quả mong đợi | Đạt |
+|---|---|---|---|
+| T7.15 | Trang "Khớp J1–J7": gõ J7 = giá trị đang hiện + 5; Đi tới; đọc hộp xác nhận; Có | Hộp chỉ liệt kê J7, cũ → mới; chỉ J7 quay, dừng đúng số (± 0.5°); ô trở về giá trị thật | ☐ |
+| T7.16 | Trang "X Y Z", 20 mm/s: gõ X = giá trị đang hiện + 20 | Đi ngang một đoạn; X tới đúng số (± 0.75 mm); Z và hướng tool không đổi | ☐ |
+| T7.17 | Gõ X + 20 **và** Z − 20 (Z đích ≥ 90); rồi gõ ngược lại X − 20, Z + 20 | Lần 1: dịch ngang rồi mới hạ. Lần 2: nâng rồi mới dịch ngang | ☐ |
+| T7.18 | Lặp lại lần 1 của T7.17 với X + 60; bấm DỪNG TÁC VỤ khi đang dịch ngang | Robot đi hết đoạn ngang rồi dừng, **không hạ**; tab báo lỗi và giữ số đã gõ | ☐ |
+| T7.19 | Gõ Z = 89; Xóa; gõ X xa hơn 300 mm | Ô đỏ, hiện lý do, nút "Đi tới" bị khóa; robot không chạy | ☐ |
+| T7.20 | Bộ gõ Unikey đang bật: gõ số vào ô J1–J7 và X/Y/Z trong lúc robot đứng yên (số khớp nhảy nhẹ) | Số gõ vào giữ nguyên, không bị ghi đè | ☐ |
+| T7.21 | Camera gắp → "Về tư thế chụp" từ HOME; đọc hộp xác nhận; Có | Chỉ một MoveJoint tới tư thế chụp rồi dừng; không chụp ảnh, gripper không động | ☐ |
+
+## T8 — Quy trình Xuất / Nhập (đặc tả `docs/superpowers/specs/2026-12-11-process-lists-design.md`)
+
+Chạy **một buổi** theo đúng thứ tự: T7.15–T7.19 → T7.10–T7.14 → T8.1 → … → T8.8; mục sau cần kết quả của mục trước.
+Điều kiện chung như T7; tốc độ Chậm. Đây là thử nghiệm có chuyển động thật, chỉ người vận hành thực hiện.
+
+| ID | Thao tác | Kết quả mong đợi | Đạt |
+|---|---|---|---|
+| T8.1 | Gắp vật từ khuôn ("Tới vị trí gắp", Đóng gripper, nâng), đưa tới khay, hạ tới khi vật vừa chạm khay. Tab Quy trình → "Lưu ô". Làm 2 ô. Hạ lại, Mở gripper, nâng, Về HOME; lấy vật ra rồi "Chạy thử" từng ô | Lưu ô: robot nâng thẳng 100 mm. Chạy thử: tới trên ô, hạ đúng chỗ, nâng thẳng; gripper không động | ☐ |
+| T8.2 | Vận hành → XUẤT HÀNG, ô khay "trống", hàng đặt sẵn ở cảm biến → "Chạy ngay" | Hộp xác nhận đúng ô, mặc định Không. Mở gripper → gắp → đặt đúng ô → HOME; ô thành "có hàng"; **không** có lệnh MQTT | ☐ |
+| T8.3 | MQTT → Kho: trạm G/7, topic MASTER. XUẤT HÀNG đầy đủ | Mở gripper rồi mới gửi lệnh lấy khuôn (export); robot đứng yên tới khi có CONVOFF; RFID, import rồi CONVON chỉ khi đã làm xong list | ☐ |
+| T8.4 | Xuất "Chạy ngay", bấm DỪNG TÁC VỤ khi vật đã kẹp và đang nâng; RESET; bấm chạy lại. Lấy vật ra, "Gripper đã trống" | Không có CONVON; nút chạy bị khóa tới khi xác nhận; ô đang dùng không bị ghi "có hàng" | ☐ |
+| T8.5 | Camera gắp → Khuôn: hiệu chỉnh 5 bước; "Thử khuôn" ở 3 vị trí; xác nhận | Dừng đồng tâm với khuôn rỗng cả 3 lần; gripper không đóng | ☐ |
+| T8.6 | ~~Độ cao thả theo khe hở~~ — thay bằng T9.8 (độ cao thả dạy riêng cho kiểu kẹp khay) | — | — |
+| T8.7 | Nhập "Chạy ngay", ô khay có hàng, khuôn rỗng ở 3 vị trí | Chụp khuôn → lấy hàng → thả vào khuôn → HOME; ô thành "trống" | ☐ |
+| T8.8 | Nhập đầy đủ; rồi "Chạy ngay" với khuôn **đã có hàng** | Lần 1 xong, có CONVON. Lần 2 robot dừng ở tư thế chụp, không tới khay | ☐ |
+
+## T9 — Kiểm tra hiệu chuẩn, hiệu chuẩn một lượt, hai kiểu kẹp (đặc tả `docs/superpowers/specs/2026-12-16-calibration-check-and-grips-design.md`)
+
+Điều kiện như T7/T8; Master Speed thấp, tay ở E-STOP, tốc độ Chậm. Kiểm tra hiệu chuẩn **không** ghi file hiệu
+chuẩn; mỗi lần kiểm tra ghi một dòng vào `~/.local/share/kr810_control/calibration_checks/<ngày>.jsonl` kèm ảnh.
+
+| ID | Thao tác | Kết quả mong đợi | Đạt |
+|---|---|---|---|
+| T9.1 | Camera gắp → Xem trực tiếp, robot ở tư thế chụp. Khuôn rỗng ở 3 chỗ; rồi đặt vật vào khuôn | Vòng xanh lơ + chữ thập ở miệng khuôn, nhãn `KHUÔN (x, y) px`, dòng "Khuôn so với tâm camera: X … Y … mm". Robot không ở độ cao chụp → chỉ pixel + lý do. Có vật: thấy cả vật và khuôn, dòng "Vật lệch tâm khuôn" | ☐ |
+| T9.2 | Ngay sau hiệu chuẩn, robot ở tư thế chụp: Kiểm tra hiệu chuẩn → Tại chỗ (Vật, rồi Khuôn) | ĐẠT, nền ≤ 0.4 mm; dải so sánh đỏ/xanh gần như xám; robot không chạy | ☐ |
+| T9.3 | Tỉ lệ (vật nằm yên; rồi Khuôn với khuôn rỗng nằm yên); đọc hộp xác nhận | +20 X, về, +20 Y, về; sai lệch ≤ 1 mm → ĐẠT | ☐ |
+| T9.4 | Lặp lại (từ HOME hoặc tư thế chụp), 5 lần HOME ↔ tư thế chụp | Ghi lại "nền dao động … px, TCP … mm" và kết luận (lặp lại tốt / gá camera xê dịch / điểm dừng robot) | ☐ |
+| T9.5 | Xoay nhẹ gá camera → Tại chỗ → hiệu chuẩn một lượt → Tại chỗ | TRƯỢT (nền lệch > 1 mm) → … → ĐẠT; bảng Lịch sử có dòng mới, cột Nền của dòng cũ lớn | ☐ |
+| T9.6 | Hiệu chuẩn vật + khuôn (một lượt): vật trong khuôn → 1 Đóng gripper → 2 Lưu điểm gắp → 3 Mở gripper → 4 Chụp chuẩn → 5 Đo tỉ lệ → lấy vật ra → 6 Chụp khuôn rỗng → 7 Lưu. Rồi "Tới vị trí gắp" (Vật) và "Thử khuôn" (Khuôn), xác nhận từng cái | Hai file mới, cả hai CHƯA KIỂM CHỨNG tới khi xác nhận; ghi thời gian cả lượt (so với 14/12) | ☐ |
+| T9.7 | Đặt vật lên K1, hạ gripper tới chỗ kẹp kiểu Nhập, Đóng gripper → tab Quy trình → ô K1 → "Dạy kiểu kẹp khay ở K1" (đọc số trong hộp). Mở gripper, lấy vật ra, nâng; "Thử lấy" ở K1, K2 | Chênh lệch hợp lý (vài mm); Thử lấy dừng đúng chỗ kẹp; gripper không động | ☐ |
+| T9.8 | K1 có hàng, khuôn rỗng, robot ở HOME: Camera gắp → Khuôn → "Thử Nhập tới trên khuôn" → Hạ 1 mm tới khi vật chạm đáy → "Lưu Z chạm đáy" → Nâng 1–3 mm → "Lưu Z thả" → Mở gripper bằng tay | Robot dừng cao hơn dự đoán 10 mm, vẫn cầm vật, không có MQTT; vật rơi gọn về tâm khuôn | ☐ |
+| T9.9 | Nhập "Chạy ngay" (ô có hàng, khuôn rỗng), rồi Xuất "Chạy ngay" | Nhập lấy ở Z lấy, thả ở Z thả đã dạy; Xuất như trước | ☐ |
+
+## T10 — Gửi MQTT thử, đổi broker trong app (đặc tả `docs/superpowers/specs/2026-12-18-mqtt-test-send-broker-copy-design.md`)
+
+Robot ở HOME, không có quy trình nào chạy hoặc chờ. Băng tải và ESP32 đã nối broker `10.60.227.155`.
+Mở thêm `mosquitto_sub -h 10.60.227.155 -t MASTER -v` để đối chiếu.
+
+| ID | Thao tác | Kết quả mong đợi | Đạt |
+|---|---|---|---|
+| T10.1 | Tab MQTT → bấm nút CONVON → Gửi | `MASTER CONVON` trên mosquitto_sub, băng tải chạy, dòng ✓ trong lịch sử gửi; robot không động | ☐ |
+| T10.2 | Nút CONVOFF → Gửi | `MASTER CONVOFF`, băng tải dừng; robot không động (không có quy trình đang chờ) | ☐ |
+| T10.3 | Bấm XUẤT (chờ cảm biến), sang tab MQTT | Ô gửi, nút CONVON/CONVOFF và "Kết nối" bị khoá; RESET/ABORT xong thì mở lại | ☐ |
+| T10.4 | Đổi IP sang một địa chỉ sai (vd 10.60.227.1) → Kết nối → Có | Chip "Mất kết nối", app vẫn phản hồi; gửi thử báo "chưa kết nối broker" | ☐ |
+| T10.5 | Đổi lại `10.60.227.155` → Kết nối; tắt và mở lại app | "Đã kết nối"; sau khi mở lại vẫn dùng `10.60.227.155` (file `mqtt_broker.json`) | ☐ |
+| T10.6 | Mở app lần đầu sau bản cập nhật → tab MQTT → Kho | Chữ trạm G, số trạm 7, topic MASTER, chờ 180 s; tab Vận hành có dòng "Ô kho" | ☐ |
+| T10.7 | Không cho băng tải chạy. XUẤT HÀNG, ô Phải 70 → Có, xem mosquitto_sub → DỪNG TÁC VỤ | Đúng một tin `MASTER 0720GR700000` sau khi gripper mở; robot đứng yên | ☐ |
+| T10.8 | Như T10.7 nhưng NHẬP HÀNG | Cũng đúng một tin `MASTER 0720GR700000` (kho đưa khuôn trống ra); không có RFID/import lúc đầu | ☐ |
+| T10.9 | Hỏi phía kho/AGV | Kho nhận đủ RFID và lệnh nhập/xuất, đúng ô; ghi lại tin phản hồi (bắt đầu bằng `1`) nếu có | ☐ |
+| T10.10 | Chạy đủ một lần XUẤT (rồi một lần NHẬP), ô Phải 70, có kho thật | Đầu: `0720GR700000`, khuôn ra, CONVOFF; robot làm xong về HOME; rồi `0000GR700000`, ~0,5 s `07100000GR70`, rồi `CONVON`; khuôn qua đầu đọc RFID vào lại ô GR70 | ☐ |
+| T10.11 | XUẤT ô Phải 70, bấm DỪNG TÁC VỤ khi robot đang làm list | Không có RFID, import hay CONVON; khuôn nằm yên trên băng tải; trạng thái ABORTED | ☐ |
 
 ## Nhật ký thực hiện
 

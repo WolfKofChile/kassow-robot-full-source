@@ -1,88 +1,87 @@
-"""Vertical stepper for preflight + the five pick/place steps (display only)."""
+"""The steps of the running list, one row each (display only)."""
 
 import time
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QGridLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QGridLayout, QProgressBar, QVBoxLayout, QWidget
 
-from .progress import StepClock, cycle_progress, step_index
-from .theme import label, set_state
+from .progress import run_rows
+from .theme import BORDER, button, label, set_state
 from .widgets import ElidedLabel, StatusMark
 
-TERMINAL = {"DONE", "ERROR", "ABORTED"}
+
+def _time(seconds):
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02d}" if seconds >= 60 else f"{seconds:.0f} s"
 
 
 class ProgressPanel(QWidget):
+    cancel_wait = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._grid = QGridLayout(self)
-        self._grid.setContentsMargins(0, 0, 0, 0)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+        self._grid = QGridLayout()
         self._grid.setHorizontalSpacing(8)
-        self._grid.setVerticalSpacing(3)
+        self._grid.setVerticalSpacing(2)
         self._grid.setColumnStretch(1, 1)
-        self._rows = []
-        for index in range(7):  # preflight + 5 steps + optional MQTT completion
+        layout.addLayout(self._grid)
+        self.wait_bar = QProgressBar(self)
+        self.wait_bar.setTextVisible(False)
+        self.wait_bar.setFixedHeight(6)
+        self.wait_bar.setStyleSheet(
+            f"QProgressBar{{background:{BORDER};border:none;border-radius:3px;}}"
+            "QProgressBar::chunk{background:#22d3ee;border-radius:3px;}")
+        layout.addWidget(self.wait_bar)
+        self.cancel_button = button("Hủy chờ", "stop", "sm")
+        self.cancel_button.clicked.connect(self.cancel_wait)
+        layout.addWidget(self.cancel_button)
+        self._rows, self._states = [], []
+        self.render({})
+
+    def _row(self, index):
+        while len(self._rows) <= index:
+            line = 2 * len(self._rows)
             mark = StatusMark(parent=self)
-            title = label("", "StepTitle", self)
-            detail = ElidedLabel("", "StepDetail", self)
+            title, detail = ElidedLabel("", "StepTitle", self), ElidedLabel("", "StepDetail", self)
             duration = label("", "StepTime", self)
             duration.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             title.setMinimumHeight(18)
             detail.setMinimumHeight(16)
-            row = index * 2
-            self._grid.addWidget(mark, row, 0, Qt.AlignVCenter)
-            self._grid.addWidget(title, row, 1)
-            self._grid.addWidget(duration, row, 2)
-            self._grid.addWidget(detail, row + 1, 1, 1, 2)
-            if index:
-                self._grid.setRowMinimumHeight(row - 1, 18)
+            self._grid.addWidget(mark, line, 0, Qt.AlignVCenter)
+            self._grid.addWidget(title, line, 1)
+            self._grid.addWidget(duration, line, 2)
+            self._grid.addWidget(detail, line + 1, 1, 1, 2)
             self._rows.append((mark, title, detail, duration))
-        self._clock = StepClock()
-        self._last_index = None
-        self._states = []
-        self._mqtt_cycle = False
-        self.render({})
+        return self._rows[index]
 
-    @property
-    def mqtt_cycle(self):
-        """True while the displayed cycle belongs to the MQTT workflow."""
-        return self._mqtt_cycle
-
-    def _latch_mqtt_cycle(self, status, state):
-        # mqtt_flow_process / last_event survive the job; only mqtt_flow_active
-        # (WAIT_TRIGGER / ROBOT_TASK) tells that the current cycle is an MQTT one.
-        if status.get("mqtt_flow_active"):
-            self._mqtt_cycle = True
-        elif state in ("IDLE", "STARTING"):
-            self._mqtt_cycle = False
-
-    def render(self, status, direction_hint="A_TO_B", now=None):
-        status = status or {}
-        now = time.monotonic() if now is None else now
-        state = str(status.get("process_state") or "IDLE").upper()
-        self._latch_mqtt_cycle(status, state)
-        index = step_index(state)
-        if index is not None:
-            self._last_index = index
-            self._clock.update(index, now)
-        elif state in TERMINAL or state == "IDLE":
-            self._clock.stop(now)
-        rows = cycle_progress(status, direction_hint, self._last_index, self._mqtt_cycle)
-        if state == "IDLE":
-            self._last_index = None
-        durations = self._clock.durations(now)
-        self._states = []
-        for position, widgets in enumerate(self._rows):
-            for widget in widgets:
-                widget.setVisible(position < len(rows))
-        for row, (mark, title, detail, duration) in zip(rows, self._rows):
+    def render(self, status, now=None):
+        rows = run_rows(status, time.time() if now is None else now)
+        waiting = None
+        for index, row in enumerate(rows):
+            mark, title, detail, duration = self._row(index)
             mark.set_state(row.state)
-            title.setText(f"{row.index}. {row.title}" if 1 <= row.index <= 5 else row.title)
+            title.set_full_text(row.title)
             set_state(title, row.state)
             detail.set_full_text(row.detail)
-            seconds = durations.get(row.index) if row.state != "pending" else None
-            duration.setText("" if seconds is None else f"{seconds:.1f} s")
-            self._states.append(row.state)
+            text = "" if row.seconds is None else _time(row.seconds)
+            if row.wait_sec:
+                waiting = row
+                text = f"{_time(row.seconds)} / {_time(row.wait_sec)}"
+            duration.setText(text)
+            for widget in (mark, title, duration):
+                widget.show()
+            detail.setVisible(bool(row.detail))
+        for widgets in self._rows[len(rows):]:
+            for widget in widgets:
+                widget.hide()
+        self.wait_bar.setVisible(waiting is not None)
+        self.cancel_button.setVisible(waiting is not None)
+        if waiting is not None:
+            self.wait_bar.setRange(0, int(waiting.wait_sec))
+            self.wait_bar.setValue(min(int(waiting.seconds), int(waiting.wait_sec)))
+        self._states = [row.state for row in rows]
 
     def row_states(self):
         return list(self._states)

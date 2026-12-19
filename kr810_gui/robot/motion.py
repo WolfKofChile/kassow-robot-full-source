@@ -173,7 +173,14 @@ class MotionController:
         except Exception as exc:
             return False, None, f"{type(exc).__name__}: {exc}"
 
-    def move_linear_delta(self, dx_mm, dy_mm, dz_mm, speed_mm_s):
+    def move_linear_delta(self, dx_mm, dy_mm, dz_mm, speed_mm_s, plan=None):
+        """One MoveLinear BASE step from the current controller TCP.
+
+        ``plan(current_pos, current_rot, target_pos)`` (optional, supplied by
+        the application) runs under the motion lock right before the request
+        is built and returns ``(ok, reason, target_rot, speed_limit)``: it can
+        refuse the step, choose the commanded orientation and cap the speed.
+        """
         if not self.enabled():
             return False, "APP is disabled"
         if self.aborted():
@@ -197,10 +204,19 @@ class MotionController:
             current_pos = pose["pos"]
             current_rot = pose["rot"]
             target_pos = [current_pos[i] + delta[i] for i in range(3)]
+            target_rot = list(current_rot)
+            if plan is not None:
+                ok, reason, planned_rot, speed_limit = plan(list(current_pos), list(current_rot), list(target_pos))
+                if not ok:
+                    return False, reason
+                if planned_rot is not None:
+                    target_rot = list(planned_rot)
+                if speed_limit is not None:
+                    speed = max(1.0, min(speed, float(speed_limit)))
             client = self.ros_motion.move_linear_client
             if not client.wait_for_service(timeout_sec=1.0):
                 return False, "MoveLinear service unavailable"
-            request = self.ros_motion.move_linear_request(target_pos, current_rot, speed)
+            request = self.ros_motion.move_linear_request(target_pos, target_rot, speed)
             expected_time = distance / max(speed, 1.0)
             response_timeout = max(MOTION_RESPONSE_TIMEOUT_SEC, expected_time + MOTION_RESPONSE_MARGIN_SEC)
             self._log(

@@ -27,6 +27,9 @@ import threading
 import time
 from types import SimpleNamespace
 
+import numpy as np
+
+from ..kinematics import load_kr810_chain, solve_ik
 from ..ros.services import build_move_joint_request, build_move_linear_request
 from ..ros.state import NormalizedSystemState
 
@@ -99,6 +102,10 @@ class SimulatedRobot:
         self.register_pose(home_joints, home_tcp[0], home_tcp[1])
         self._motion = None
         self._jog = [0.0] * 7
+        self._jog_linear = [0.0] * 3  # mm/s in BASE; joints follow via the model's IK
+        self._chain = None  # nominal KR810 model, loaded on first Cartesian motion
+        self._chain_failed = False
+        self.jogging_frame = 0  # WORLD until SelectJoggingFrame chooses another
         self._thread = None
         self._stop = threading.Event()
         self.outputs = {}
@@ -134,6 +141,28 @@ class SimulatedRobot:
             ) <= 0.5:
                 return pose
         return None
+
+    def _joints_for_translation(self, joints, delta_mm):
+        """Joints after translating the flange by ``delta_mm`` (BASE), orientation
+        held, from the nominal model's IK; None if the model cannot follow.
+
+        Simulation only: lets the joints (and so the 3D model) follow Cartesian
+        motion that has no registered pose. Caller holds ``_lock``.
+        """
+        if self._chain is None and not self._chain_failed:
+            try:
+                self._chain = load_kr810_chain()
+            except Exception:
+                self._chain_failed = True
+        if self._chain is None:
+            return None
+        q = np.radians(joints)
+        target = self._chain.forward(q)
+        target[:3, 3] += np.asarray(delta_mm, dtype=float) / 1000.0
+        result = solve_ik(self._chain, target, q)
+        if not (result.converged and result.within_limits):
+            return None
+        return [float(v) for v in np.degrees(result.q)]
 
     # ------------------------------------------------------------------
     def start(self):
@@ -195,7 +224,12 @@ class SimulatedRobot:
                 return future
             pose = self._pose_for_tcp(pos, rot)
             distance = math.sqrt(sum((a - b) ** 2 for a, b in zip(pos, self._pos)))
-            joints_target = list(pose[0]) if pose else None
+            if pose:
+                joints_target = list(pose[0])  # taught pose: exact registered joints
+            else:  # e.g. an XYZ step: joints follow the translation via IK
+                joints_target = self._joints_for_translation(
+                    self._joints, [a - b for a, b in zip(pos, self._pos)]
+                )
             self._queue_motion("linear", joints_target, (pos, rot), distance / speed, future)
         return future
 
@@ -207,6 +241,10 @@ class SimulatedRobot:
             future.set_result(True)
             return
         self._motion = _Motion(kind, joints_target, tcp_target, duration / self.time_scale, future)
+
+    def set_jog_linear(self, vel):
+        with self._lock:
+            self._jog_linear = [float(v) for v in vel]
 
     def set_jog(self, jsvel):
         with self._lock:
@@ -259,6 +297,12 @@ class SimulatedRobot:
                     self._joints = [
                         j + v * dt * self.time_scale for j, v in zip(self._joints, self._jog)
                     ]
+                elif any(self._jog_linear):
+                    delta = [v * dt * self.time_scale for v in self._jog_linear]
+                    joints = self._joints_for_translation(self._joints, delta)
+                    if joints is not None:  # the model cannot follow: the TCP stays (like a stop)
+                        self._joints = joints
+                        self._pos = [p + d for p, d in zip(self._pos, delta)]
             if finished is not None:
                 delay = self.service_delay_sec / self.time_scale
                 if delay > 0:
@@ -361,6 +405,21 @@ class SimulatedMotionAdapter:
 
     def move_linear_request(self, position_mm, orientation_deg, speed_mm_s):
         return build_move_linear_request(SimpleNamespace, position_mm, orientation_deg, speed_mm_s)
+
+
+class SimulatedJogFrameClient(_SimServiceClient):
+    """SelectJoggingFrame stand-in: accepts WORLD/BASE/TCP and records the choice."""
+
+    def __init__(self, robot):
+        def handler(request):
+            future = SimFuture()
+            ok = int(getattr(request, "ref", -1)) in (0, 1, 2)
+            if ok:
+                robot.jogging_frame = int(request.ref)
+            future.set_result(ok)
+            return future
+
+        super().__init__(handler)
 
 
 class SimulatedGripperClient(_SimServiceClient):

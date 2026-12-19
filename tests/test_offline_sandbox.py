@@ -36,6 +36,7 @@ class OfflineSandboxTests(unittest.TestCase):
                 assert str(runtime.PHASE1_POINTS_PATH).startswith({tmp!r}), runtime.PHASE1_POINTS_PATH
                 assert str(runtime.MQTT_FLOW_CONFIG_PATH).startswith({tmp!r})
                 assert os.environ["KR810_TELEMETRY_DIR"].startswith({tmp!r})
+                assert str(runtime.POSE_CAPTURE_DIR).startswith({tmp!r}), runtime.POSE_CAPTURE_DIR
                 assert ".config/kr810_control" not in str(runtime.PHASE1_POINTS_PATH)
                 print("OK")
                 """

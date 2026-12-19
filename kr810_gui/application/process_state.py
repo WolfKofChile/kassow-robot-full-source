@@ -10,7 +10,7 @@ Phase diagram::
 
     IDLE ──► WAITING_TRIGGER ──► PREFLIGHT ──► RUNNING ──► DONE
       │            │                 │            │
-      └────────────┴──► PREFLIGHT    ├────────────┴──► ABORT_REQUESTED ──► ABORTED
+      └────────────┴◄─► PREFLIGHT    ├────────────┴──► ABORT_REQUESTED ──► ABORTED
                    │                 │                       │
                    └──► ERROR ◄──────┴───────────────────────┘
     DONE / ERROR / ABORTED ──► IDLE (RESET)        DONE ──► new cycle
@@ -52,7 +52,8 @@ P = ProcessPhase
 PHASE_TRANSITIONS = {
     P.IDLE: {P.IDLE, P.WAITING_TRIGGER, P.PREFLIGHT, P.ERROR},
     P.WAITING_TRIGGER: {P.WAITING_TRIGGER, P.PREFLIGHT, P.ERROR, P.ABORTED, P.IDLE},
-    P.PREFLIGHT: {P.PREFLIGHT, P.RUNNING, P.ABORT_REQUESTED, P.ERROR, P.ABORTED},
+    # -> WAITING_TRIGGER: a process opens the gripper (PREFLIGHT), then waits for the sensor.
+    P.PREFLIGHT: {P.PREFLIGHT, P.WAITING_TRIGGER, P.RUNNING, P.ABORT_REQUESTED, P.ERROR, P.ABORTED},
     P.RUNNING: {P.RUNNING, P.ABORT_REQUESTED, P.DONE, P.ERROR, P.ABORTED},
     # An abort is sticky: a step event emitted after the request must not
     # make the display look like the cycle is running normally again.

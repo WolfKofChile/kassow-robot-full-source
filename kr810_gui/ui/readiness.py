@@ -1,8 +1,7 @@
 """Run-readiness rows for the "Điều kiện chạy" panel.
 
 Display only. Every row mirrors a check that already exists in the
-application (status fields, taught-point badges, ``validate_vertical_pair``,
-``check_start_pose``). Nothing here decides whether the robot may move: the
+application (status fields, ``ProcessControl.prepare``, the HOME check). Nothing here decides whether the robot may move: the
 start button, the confirmation dialog and the backend gates are unchanged.
 Checks that only run in the backend preflight are shown as *pending*, never
 as passed, and no row or summary ever claims the cell is "safe".
@@ -14,8 +13,6 @@ from dataclasses import dataclass
 
 from ..application.process_state import phase_of, start_blocked, ProcessPhase
 from ..settings.motion import STATE_STALE_SEC
-
-POINT_ORDER = ("A", "A'", "B", "B'")
 
 
 @dataclass(frozen=True)
@@ -31,11 +28,11 @@ def _enable(status):
     if status.get("app_enabled"):
         return Check("enable", "ĐIỀU KHIỂN bật", "ok", "Đang bật")
     return Check("enable", "ĐIỀU KHIỂN bật", "bad", "Đang tắt",
-                 "Cổng phần mềm, không phải enable an toàn của robot.")
+                 "Không phải enable an toàn.")
 
 
 def _robot_state(status):
-    label = "Trạng thái robot (SystemState)"
+    label = "Trạng thái robot"
     if "system_state_age" not in status:
         return Check("robot_state", label, "pending", "Chưa có dữ liệu")
     age = status.get("system_state_age")
@@ -48,33 +45,15 @@ def _robot_state(status):
 
 
 def _kord(status):
-    label = "Phản hồi KORD trực tiếp"
+    label = "KORD"
     if "kord_live" not in status:
         return Check("kord", label, "pending", "Chưa có dữ liệu")
     if status.get("kord_live"):
         return Check("kord", label, "ok", "Live")
     return Check(
         "kord", label, "warn", "Chưa live",
-        "Sẽ thử kết nối lại khi bắt đầu. Preflight chờ KORD tối đa vài giây; MoveJoint tự động không chạy nếu KORD không live.",
+        "Sẽ thử lại khi bắt đầu; không có KORD thì không chạy.",
     )
-
-
-def _points(points_ready):
-    missing = [name for name in POINT_ORDER if not points_ready.get(name)]
-    if not missing:
-        return Check("points", "Đủ 4 điểm dạy", "ok", "A · A' · B · B'")
-    return Check("points", "Đủ 4 điểm dạy", "bad", "Thiếu " + ", ".join(missing))
-
-
-def _geometry(points_ready, geometry):
-    label = "Hình học A/A' và B/B'"
-    if any(not points_ready.get(name) for name in POINT_ORDER) or not geometry:
-        return Check("geometry", label, "pending", "Cần đủ điểm dạy")
-    failed = [name for name, (ok, _detail) in sorted(geometry.items()) if not ok]
-    tooltip = "\n".join(f"{name}: {detail}" for name, (_ok, detail) in sorted(geometry.items()))
-    if failed:
-        return Check("geometry", label, "bad", "Chưa đạt ở " + ", ".join(failed), tooltip)
-    return Check("geometry", label, "ok", "Đạt", tooltip)
 
 
 def joint_feedback_stale(status):
@@ -92,23 +71,40 @@ def joint_feedback_stale(status):
         return True  # an unreadable age cannot prove fresh feedback
 
 
-def _start_pose(start_pose, status):
-    label = "Vị trí xuất phát (HOME / điểm tiếp cận)"
+def _home(reason, status):
+    label = "Robot ở HOME"
     if joint_feedback_stale(status):
         # The pose cannot be verified; telling the operator to move the robot would be wrong.
-        detail = "" if start_pose is None else str(start_pose[1])
-        return Check("start_pose", label, "pending", "Thiếu phản hồi khớp",
-                     "Chưa có phản hồi khớp mới nên chưa kiểm tra được.\n" + detail)
-    if start_pose is None:
-        return Check("start_pose", label, "pending", "Chưa kiểm tra được")
-    ok, detail = start_pose
-    if ok:
-        return Check("start_pose", label, "ok", "Đạt", str(detail))
-    return Check("start_pose", label, "bad", "Chưa đạt", "Đưa robot về HOME (tab Thủ công).\n" + str(detail))
+        return Check("home", label, "pending", "Thiếu phản hồi khớp", "Chưa có phản hồi khớp mới nên chưa kiểm tra được.")
+    if reason is None:
+        return Check("home", label, "pending", "Chưa kiểm tra được")
+    if reason:
+        return Check("home", label, "bad", "Chưa ở HOME", "Đưa robot về HOME (tab Thủ công).\n" + str(reason))
+    return Check("home", label, "ok", "Đạt")
+
+
+def _gripper(status):
+    cell = status.get("cell") or {}
+    if cell.get("holding"):
+        return Check("gripper", "Gripper trống", "bad", "Có thể đang cầm vật",
+                     "Lấy vật ra rồi bấm “Gripper đã trống” ở cột bên trái.")
+    return Check("gripper", "Gripper trống", "ok", "Không có ghi nhận")
+
+
+def _list(reason):
+    if reason:
+        return Check("list", "Quy trình", "bad", "Chưa chạy được", str(reason))
+    return Check("list", "Quy trình", "ok", "Đạt")
+
+
+def _camera(reason):
+    if reason:
+        return Check("camera", "Camera", "bad", "Chưa dùng được", str(reason))
+    return Check("camera", "Camera", "ok", "Sẵn sàng")
 
 
 def _task(status):
-    label = "Không có tác vụ dở dang"
+    label = "Tác vụ trước"
     if "process_state" not in status:
         return Check("task", label, "pending", "Chưa có dữ liệu")
     state = str(status.get("process_state") or "IDLE")
@@ -125,26 +121,26 @@ def _mqtt(status):
     return Check("mqtt", "Broker MQTT", "bad", "Mất kết nối")
 
 
-def evaluate_readiness(status, points_ready, geometry, start_pose, mode):
-    """Return display rows; ``start_pose`` is ``(ok, detail)`` or ``None`` if unavailable."""
+def evaluate_readiness(status, *, home=None, list_reason="", camera=None, mqtt=False):
+    """Display rows. ``home``: "" = at HOME, None = unknown; ``camera``: None = not needed by the list."""
     status = status or {}
-    points_ready = points_ready or {}
-    geometry = geometry or {}
     checks = [
         _enable(status),
         _robot_state(status),
         _kord(status),
-        _points(points_ready),
-        _geometry(points_ready, geometry),
-        _start_pose(start_pose, status),
+        _home(home, status),
+        _gripper(status),
         _task(status),
+        _list(list_reason),
     ]
-    if mode == "mqtt":
+    if camera is not None:
+        checks.append(_camera(camera))
+    if mqtt:
         checks.append(_mqtt(status))
     checks.append(Check(
-        "services", "Dịch vụ chuyển động & gripper", "pending",
+        "services", "Dịch vụ robot", "pending",
         "Khi bắt đầu",
-        "Chỉ được kiểm tra trong preflight sau khi xác nhận chạy.",
+        "Kiểm tra khi bắt đầu chạy.",
     ))
     return checks
 
@@ -156,11 +152,11 @@ def summarize(checks):
     warn = sum(1 for c in checks if c.state == "warn")
     known = [c for c in checks if c.state != "pending"]
     if any(c.key == "task" and c.state == "warn" for c in checks):
-        return "busy", "Đang có tác vụ — theo dõi tiến trình ở cột trái"
+        return "busy", "Đang có tác vụ"
     if bad:
-        return "bad", f"Còn {bad} điều kiện chưa đạt"
+        return "bad", f"{bad} điều kiện chưa đạt"
     if not known or any(c.state == "pending" for c in checks if c.key != "services"):
-        return "idle", "Chưa đủ dữ liệu để đánh giá"
+        return "idle", "Chưa đủ dữ liệu"
     if warn:
-        return "warn", f"Có thể bắt đầu — {warn} mục cần chú ý"
-    return "ok", "Đủ điều kiện phần mềm — dịch vụ được kiểm tra khi bắt đầu"
+        return "warn", f"Có thể bắt đầu · {warn} mục cần chú ý"
+    return "ok", "Đủ điều kiện phần mềm"

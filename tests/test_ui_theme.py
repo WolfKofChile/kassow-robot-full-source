@@ -61,22 +61,14 @@ class CopyConsistencyTests(unittest.TestCase):
         self.assertIn('"Áp dụng && lưu"', source)
 
     def test_stop_jog_uses_the_stop_variant(self):
-        import kr810_gui.ui.main_window as main_window
+        import kr810_gui.ui.manual_panel as manual_panel
 
-        self.assertIn('button("Dừng jog", "stop"', inspect.getsource(main_window))
+        self.assertIn('button("Dừng jog", "stop"', inspect.getsource(manual_panel))
 
     def test_no_glyph_icons_in_state_widgets(self):
         import kr810_gui.ui.mqtt_panel as mqtt_panel
-        import kr810_gui.ui.teach_controls as teach_controls
 
         self.assertNotIn("●  Đã kết nối", inspect.getsource(mqtt_panel))
-        self.assertNotIn('"✓ sẵn sàng"', inspect.getsource(teach_controls))
-
-    def test_teach_guide_step_chip_is_not_clipped(self):
-        import kr810_gui.ui.teach_controls as teach_controls
-
-        source = inspect.getsource(teach_controls)
-        self.assertNotIn("badge.setFixedWidth(28)", source)
 
     def test_viewer_fallback_has_no_raw_hex_and_vietnamese_copy(self):
         source = (

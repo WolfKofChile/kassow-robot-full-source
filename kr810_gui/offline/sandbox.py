@@ -1,8 +1,8 @@
 """Offline sandbox for runtime data (no settings import here).
 
-:func:`configure_sandbox` redirects the taught-point file, MQTT route file and
-telemetry directory to a sandbox via environment variables. It must run before
-``kr810_gui.settings`` is first imported, because settings read the
+:func:`configure_sandbox` redirects the taught-point file, MQTT route file,
+telemetry directory and pose-capture directory to a sandbox via environment
+variables. It must run before ``kr810_gui.settings`` is first imported, because settings read the
 environment at import time; it refuses to continue otherwise so an offline run
 can never touch the real ``~/.config/kr810_control`` data.
 """
@@ -35,9 +35,13 @@ DEMO_POINTS = {
 SANDBOX_ENV = {
     "KR810_PHASE1_POINTS_PATH": "phase1_points.json",
     "KR810_MQTT_FLOW_CONFIG_PATH": "mqtt_flow.json",
+    "KR810_MQTT_BROKER_CONFIG_PATH": "mqtt_broker.json",
     "KR810_TELEMETRY_DIR": "telemetry",
     # Explicit opt-in read by OfflineBackend (unit tests leave it unset).
     "KR810_TELEMETRY_SANDBOX_DIR": "telemetry",
+    "KR810_POSE_CAPTURE_DIR": "pose_capture",
+    "KR810_PROCESS_DIR": "process",
+    "KR810_CALIBRATION_CHECK_DIR": "calibration_checks",
 }
 
 
