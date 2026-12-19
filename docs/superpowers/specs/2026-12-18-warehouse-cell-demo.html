@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Demo: nhập ô kho thay cho mã dài</title>
+<style>
+  :root { --bg:#0e1116; --s1:#161a21; --s2:#1d222b; --s3:#252b36; --b:#2a313c; --b2:#3a4351;
+          --t:#e7eaf0; --m:#8a94a3; --f:#5f6878; --a:#3b82f6; --ok:#22c55e; --w:#f59e0b; --bad:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--t); font:14px/1.45 "Segoe UI", Ubuntu, sans-serif; }
+  header { padding:18px 24px 6px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  header p { margin:0; color:var(--m); max-width:900px; }
+  .tabs { display:flex; gap:8px; padding:12px 24px; }
+  .tabs button { background:var(--s2); color:var(--m); border:1px solid var(--b); border-radius:8px; padding:8px 14px;
+                 font:inherit; cursor:pointer; }
+  .tabs button.on { background:var(--a); border-color:var(--a); color:#fff; font-weight:600; }
+  .view { display:none; padding:0 24px 24px; gap:18px; flex-wrap:wrap; align-items:flex-start; }
+  .view.on { display:flex; }
+  .screen { width:420px; background:var(--s1); border:1px solid var(--b); border-radius:12px; overflow:hidden; }
+  .screen > .title { background:var(--s2); padding:8px 14px; color:var(--m); font-size:12px; letter-spacing:.04em;
+                     text-transform:uppercase; border-bottom:1px solid var(--b); }
+  .card { margin:12px; background:var(--s2); border:1px solid var(--b); border-radius:10px; padding:12px; }
+  .card h2.h { margin:0 0 10px; font-size:14px; }
+  .row { display:grid; grid-template-columns:120px 1fr; align-items:center; gap:8px; margin:6px 0; }
+  .lbl { color:var(--m); }
+  input, select { background:var(--s3); color:var(--t); border:1px solid var(--b2); border-radius:6px; padding:6px 8px;
+                  font:inherit; width:100%; }
+  input.bad { border-color:var(--bad); }
+  .seg { display:flex; }
+  .seg button { flex:1; background:var(--s3); color:var(--m); border:1px solid var(--b2); padding:6px; font:inherit;
+                cursor:pointer; }
+  .seg button:first-child { border-radius:6px 0 0 6px; } .seg button:last-child { border-radius:0 6px 6px 0; }
+  .seg button.on { background:var(--a); color:#fff; border-color:var(--a); font-weight:600; }
+  .cellpick { display:flex; gap:8px; align-items:center; }
+  .cellpick .seg { flex:1; } .cellpick input { width:80px; text-align:center; font-size:16px; font-weight:700; }
+  .cellname { font-size:22px; font-weight:800; letter-spacing:.06em; color:#67e8f9; min-width:70px; text-align:center; }
+  .preview { margin-top:10px; background:#0b2930; border:1px solid #155e69; border-radius:8px; padding:8px 10px;
+             font-size:13px; }
+  .preview .k { color:#67e8f9; font-size:11px; text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; }
+  .msg { font-family:"JetBrains Mono", Consolas, monospace; font-size:14px; display:flex; gap:8px; align-items:baseline; }
+  .msg b { color:var(--t); } .msg span { color:var(--m); font-family:inherit; font-size:12px; }
+  .err { margin-top:8px; background:#2d1414; border:1px solid #6b2626; color:#fca5a5; border-radius:8px; padding:6px 10px; }
+  .footer { margin:12px; }
+  .go { width:100%; background:var(--ok); color:#06210f; border:0; border-radius:8px; padding:13px; font:inherit;
+        font-weight:800; font-size:15px; }
+  .go:disabled { background:var(--s3); color:var(--m); }
+  .hint { color:var(--m); text-align:center; font-size:12px; margin-top:6px; }
+  table { width:100%; border-collapse:collapse; } td, th { padding:4px; text-align:left; }
+  th { color:var(--m); font-weight:400; font-size:12px; }
+  .note { width:340px; color:var(--m); background:var(--s1); border:1px dashed var(--b2); border-radius:12px; padding:14px; }
+  .note h2.nh { color:var(--t); margin:0 0 6px; font-size:14px; } .note ul { margin:6px 0; padding-left:18px; }
+  .log { margin:12px; background:var(--bg); border:1px solid var(--b); border-radius:8px; padding:8px;
+         font-family:Consolas, monospace; font-size:12px; color:var(--m); min-height:60px; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Demo: chọn ô kho thay cho gõ mã 12 ký tự</h1>
+  <p>Bản demo, không phải app thật. Bấm thử: đổi Xuất/Nhập, đổi ô, sửa trạm, xem app sẽ gửi gì lên MQTT.
+     Nhập luôn gửi RFID trước rồi lệnh import ngay sau, không chờ phản hồi.</p>
+</header>
+<div class="tabs">
+  <button class="on" data-view="v1">Cách 1 — chọn ô khi chạy (đề xuất)</button>
+  <button data-view="v2">Cách 2 — bảng tên hàng → ô</button>
+</div>
+
+<!-- ======================= CÁCH 1 ======================= -->
+<section class="view on" id="v1">
+  <div class="screen">
+    <div class="title">Tab Vận hành</div>
+    <div class="card">
+      <h2 class="h">Công việc</h2>
+      <div class="row"><span class="lbl">Loại</span>
+        <div class="seg" id="k1"><button data-k="normal">Thường</button><button data-k="export" class="on">XUẤT</button><button data-k="import">NHẬP</button></div></div>
+      <div class="row"><span class="lbl">List</span><select><option>xuat_khuon_1</option></select></div>
+      <div class="row" id="cellrow1"><span class="lbl">Ô kho</span>
+        <div class="cellpick">
+          <div class="seg" id="side1"><button data-s="L">Trái</button><button data-s="R" class="on">Phải</button></div>
+          <input id="num1" value="70" maxlength="2" inputmode="numeric">
+          <div class="cellname" id="name1">GR70</div>
+        </div></div>
+      <div id="prev1"></div>
+    </div>
+    <div class="footer">
+      <button class="go" id="go1">XUẤT ô GR70</button>
+      <div class="hint">Gửi lệnh rồi chờ CONVOFF ≤ 180 s</div>
+    </div>
+    <div class="log" id="log1">Nhật ký (bấm nút xanh để xem app ghi gì)</div>
+  </div>
+
+  <div class="screen">
+    <div class="title">Tab MQTT</div>
+    <div class="card">
+      <h2 class="h">Kho</h2>
+      <div class="seg" style="margin-bottom:10px"><button class="on">App gửi lệnh</button><button>Kho tự gửi lệnh</button></div>
+      <div class="row"><span class="lbl">Chữ trạm</span><input id="letter1" value="G" maxlength="1"></div>
+      <div class="row"><span class="lbl">Số trạm</span><input id="station1" value="7" maxlength="1"></div>
+      <div class="row"><span class="lbl">Topic gửi lệnh</span><input value="MASTER"></div>
+      <div class="row"><span class="lbl">Chờ cảm biến</span><input value="180 giây"></div>
+      <button class="go" style="background:var(--a);color:#fff;margin-top:8px">Lưu</button>
+    </div>
+  </div>
+
+  <div class="note">
+    <h2 class="nh">Cách 1</h2>
+    <ul>
+      <li>Người chạy chỉ chọn <b>Trái/Phải</b> và gõ <b>số ô</b>. Chữ trạm và số trạm nhập một lần ở tab MQTT.</li>
+      <li>Bỏ bảng "Mã hàng"; app nhớ ô dùng lần trước.</li>
+      <li>Khung xanh luôn hiện đúng các tin sẽ gửi, bấm chạy là gửi đúng như vậy.</li>
+      <li>Đổi lại: không đặt tên cho hàng. Ai chạy cũng phải biết ô cần dùng.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ======================= CÁCH 2 ======================= -->
+<section class="view" id="v2">
+  <div class="screen">
+    <div class="title">Tab MQTT</div>
+    <div class="card">
+      <h2 class="h">Hàng trong kho</h2>
+      <table id="tbl2">
+        <tr><th>Tên hàng</th><th>Bên</th><th>Ô</th></tr>
+        <tr><td><input value="Khuôn đỏ"></td><td><select><option>Phải</option><option>Trái</option></select></td><td><input value="70" style="width:56px"></td></tr>
+        <tr><td><input value="Khuôn xanh"></td><td><select><option>Trái</option><option>Phải</option></select></td><td><input value="12" style="width:56px"></td></tr>
+      </table>
+      <div class="row" style="margin-top:10px"><span class="lbl">Chữ / số trạm</span><span>G / 7</span></div>
+    </div>
+  </div>
+  <div class="screen">
+    <div class="title">Tab Vận hành</div>
+    <div class="card">
+      <h2 class="h">Công việc</h2>
+      <div class="row"><span class="lbl">Loại</span>
+        <div class="seg" id="k2"><button data-k="export" class="on">XUẤT</button><button data-k="import">NHẬP</button></div></div>
+      <div class="row"><span class="lbl">Hàng</span><select id="item2"></select></div>
+      <div id="prev2"></div>
+    </div>
+    <div class="footer"><button class="go" id="go2">XUẤT</button></div>
+  </div>
+  <div class="note">
+    <h2 class="nh">Cách 2</h2>
+    <ul>
+      <li>Giống bảng mã hiện nay nhưng chỉ gõ <b>tên, bên, số ô</b>. App tự tạo lệnh 12 ký tự.</li>
+      <li>Hợp khi mỗi loại hàng luôn nằm cố định ở một ô.</li>
+      <li>Đổi lại: hàng đổi ô thì phải sửa bảng trước khi chạy.</li>
+    </ul>
+  </div>
+</section>
+
+<script>
+const $ = (s, r=document) => r.querySelector(s);
+const pad2 = n => String(n).padStart(2, "0");
+function cellOf(letter, side, num) { return `${letter}${side}${pad2(num)}`; }
+function messages(kind, station, cell) {
+  if (kind === "export") return [[`0${station}20${cell}0000`, "export, nguồn " + cell]];
+  if (kind === "import") return [[`0000${cell}0000`, "RFID ghi ô " + cell], [`0${station}100000${cell}`, "import, đích " + cell]];
+  return [];
+}
+function renderPreview(el, kind, station, cell, error) {
+  if (error) { el.innerHTML = `<div class="err">${error}</div>`; return; }
+  const list = messages(kind, station, cell);
+  if (!list.length) { el.innerHTML = ""; return; }
+  el.innerHTML = `<div class="preview"><div class="k">Sẽ gửi lên MASTER</div>` +
+    list.map(([m, why], i) => `<div class="msg">${i + 1}. <b>${m}</b><span>${why}</span></div>`).join("") + `</div>`;
+}
+function seg(root, attr, cb) {
+  root.querySelectorAll("button").forEach(b => b.onclick = () => {
+    root.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); cb(b.dataset[attr]);
+  });
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === b.dataset.view));
+});
+
+// ---- Cách 1
+let k1 = "export", side1 = "R";
+const KIND = { normal: "Thường", export: "XUẤT", import: "NHẬP" };
+function upd1() {
+  const letter = $("#letter1").value.trim().toUpperCase(), station = $("#station1").value.trim();
+  const raw = $("#num1").value.trim();
+  let error = "";
+  if (!/^[A-Z]$/.test(letter)) error = "Chữ trạm phải là một chữ cái (tab MQTT).";
+  else if (!/^[1-9]$/.test(station)) error = "Số trạm phải là một chữ số 1–9 (tab MQTT).";
+  else if (!/^\d{1,2}$/.test(raw) || +raw < 1) error = "Số ô phải từ 1 đến 99.";
+  $("#num1").classList.toggle("bad", !!error && error.startsWith("Số ô"));
+  const cell = error ? "—" : cellOf(letter, side1, +raw);
+  $("#name1").textContent = cell;
+  $("#cellrow1").style.display = k1 === "normal" ? "none" : "";
+  renderPreview($("#prev1"), k1, station, cell, k1 === "normal" ? "" : error);
+  const go = $("#go1");
+  go.disabled = !!error && k1 !== "normal";
+  go.textContent = k1 === "normal" ? "CHẠY" : `${KIND[k1]} ô ${cell}`;
+  go.onclick = () => {
+    const t = new Date().toTimeString().slice(0, 8);
+    const lines = messages(k1, station, cell).map(([m]) => `${t}  MQTT gửi: MASTER -> ${m}`);
+    $("#log1").textContent = (k1 === "normal" ? [`${t}  Chạy list xuat_khuon_1`]
+      : [...lines, `${t}  ${KIND[k1]}: chờ MASTER = CONVOFF (≤ 180 s)`]).join("\n");
+  };
+}
+seg($("#k1"), "k", v => { k1 = v; upd1(); });
+seg($("#side1"), "s", v => { side1 = v; upd1(); });
+["#num1", "#letter1", "#station1"].forEach(s => $(s).oninput = upd1);
+upd1();
+
+// ---- Cách 2
+let k2 = "export";
+function items2() {
+  return [...$("#tbl2").querySelectorAll("tr")].slice(1).map(tr => {
+    const [name, side, num] = tr.querySelectorAll("input, select");
+    return { name: name.value, cell: cellOf("G", side.value === "Phải" ? "R" : "L", +num.value || 0) };
+  });
+}
+function upd2() {
+  const sel = $("#item2"), keep = sel.value, list = items2();
+  sel.innerHTML = list.map(i => `<option>${i.name}</option>`).join("");
+  if (list.some(i => i.name === keep)) sel.value = keep;
+  const item = list.find(i => i.name === sel.value) || list[0];
+  renderPreview($("#prev2"), k2, "7", item.cell, "");
+  $("#go2").textContent = `${KIND[k2]} ${item.name} (ô ${item.cell})`;
+}
+seg($("#k2"), "k", v => { k2 = v; upd2(); });
+$("#tbl2").oninput = upd2; $("#tbl2").onchange = upd2; $("#item2").onchange = upd2;
+upd2();
+</script>
+</body>
+</html>

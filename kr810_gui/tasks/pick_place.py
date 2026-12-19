@@ -254,3 +254,25 @@ class PickPlaceTask:
         )
         self._emit("completed", message=message)
         return TaskResult("completed")
+
+
+def check_start_pose(current_joints, candidates, tolerance_deg):
+    """Return ``(ok, nearest_name, max_error_deg)`` for the cycle start gate.
+
+    Without motion planning, the first MoveJoint (current -> source approach)
+    is only predictable from a known pose. ``candidates`` maps a pose name to
+    seven joint values (HOME and the source approach). ``ok`` is True when the
+    largest joint difference to any candidate is within ``tolerance_deg``.
+    """
+    current = [float(value) for value in current_joints]
+    if len(current) < 7:
+        return False, "", float("inf")
+    best_name, best_error = "", float("inf")
+    for name, joints in candidates.items():
+        values = [float(value) for value in joints]
+        if len(values) != 7:
+            continue
+        error = max(abs(current[i] - values[i]) for i in range(7))
+        if error < best_error:
+            best_name, best_error = name, error
+    return best_error <= float(tolerance_deg), best_name, best_error

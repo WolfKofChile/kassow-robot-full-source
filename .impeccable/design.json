@@ -1,0 +1,459 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-05T08:30:20.140374+00:00",
+  "title": "Design System: KR810 Control",
+  "extensions": {
+    "colorMeta": {
+      "signal-blue": {
+        "role": "primary",
+        "displayName": "Signal Blue",
+        "canonical": "#3b82f6",
+        "tonalRamp": [
+          "#12213a",
+          "#173668",
+          "#16499c",
+          "#105bd5",
+          "#3c7fec",
+          "#7da6e8",
+          "#b7cbeb",
+          "#edf1f8"
+        ]
+      },
+      "go-green": {
+        "role": "secondary",
+        "displayName": "Go Green",
+        "canonical": "#22c55e",
+        "tonalRamp": [
+          "#173622",
+          "#205f37",
+          "#268d4c",
+          "#27bf5f",
+          "#50d882",
+          "#89dca8",
+          "#bde5cc",
+          "#eef6f1"
+        ]
+      },
+      "hold-amber": {
+        "role": "secondary",
+        "displayName": "Hold Amber",
+        "canonical": "#f59e0b",
+        "tonalRamp": [
+          "#3b2b12",
+          "#694a17",
+          "#9d6b16",
+          "#d68c0f",
+          "#edab3b",
+          "#e8c07d",
+          "#ebd8b7",
+          "#f8f4ed"
+        ]
+      },
+      "fault-red": {
+        "role": "tertiary",
+        "displayName": "Fault Red",
+        "canonical": "#ef4444",
+        "tonalRamp": [
+          "#391414",
+          "#651a1a",
+          "#971c1c",
+          "#ce1818",
+          "#e54242",
+          "#e38282",
+          "#e9b9b9",
+          "#f7eded"
+        ]
+      },
+      "console-black": {
+        "role": "neutral",
+        "displayName": "Console Black",
+        "canonical": "#0e1116",
+        "tonalRamp": [
+          "#21252b",
+          "#363d4a",
+          "#49556a",
+          "#5b6d8b",
+          "#7e8fa9",
+          "#a6afbf",
+          "#cbd0d7",
+          "#f1f2f4"
+        ]
+      },
+      "panel-graphite": {
+        "role": "neutral",
+        "displayName": "Panel Graphite",
+        "canonical": "#161a21",
+        "tonalRamp": [
+          "#22252b",
+          "#373d49",
+          "#4b5568",
+          "#5d6d88",
+          "#818fa7",
+          "#a7afbe",
+          "#cbd0d7",
+          "#f1f2f3"
+        ]
+      },
+      "raised-graphite": {
+        "role": "neutral",
+        "displayName": "Raised Graphite",
+        "canonical": "#1d222b",
+        "tonalRamp": [
+          "#22252b",
+          "#373d48",
+          "#4b5567",
+          "#5e6d88",
+          "#818fa7",
+          "#a7afbe",
+          "#ccd0d7",
+          "#f1f2f3"
+        ]
+      },
+      "hover-graphite": {
+        "role": "neutral",
+        "displayName": "Hover Graphite",
+        "canonical": "#252b36",
+        "tonalRamp": [
+          "#22252a",
+          "#373d48",
+          "#4c5567",
+          "#5f6d87",
+          "#828fa6",
+          "#a8afbd",
+          "#ccd0d6",
+          "#f1f2f3"
+        ]
+      },
+      "seam": {
+        "role": "neutral",
+        "displayName": "Seam",
+        "canonical": "#2a313c",
+        "tonalRamp": [
+          "#22252a",
+          "#383e48",
+          "#4c5666",
+          "#606f86",
+          "#8390a5",
+          "#a8b0bd",
+          "#ccd0d6",
+          "#f1f2f3"
+        ]
+      },
+      "seam-strong": {
+        "role": "neutral",
+        "displayName": "Seam Strong",
+        "canonical": "#3a4351",
+        "tonalRamp": [
+          "#23252a",
+          "#383e47",
+          "#4d5765",
+          "#616f85",
+          "#8490a4",
+          "#a9b0bc",
+          "#ccd0d6",
+          "#f1f2f3"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#e7eaf0",
+        "tonalRamp": [
+          "#21252b",
+          "#353c4a",
+          "#48546a",
+          "#5a6a8c",
+          "#7e8caa",
+          "#a5aec0",
+          "#cbcfd8",
+          "#f1f2f4"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "#8a94a3",
+        "tonalRamp": [
+          "#242629",
+          "#3a3f45",
+          "#505762",
+          "#667080",
+          "#88929f",
+          "#acb1b9",
+          "#ced0d4",
+          "#f2f2f3"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Ink Faint",
+        "canonical": "#5f6878",
+        "tonalRamp": [
+          "#242629",
+          "#3b3e45",
+          "#515762",
+          "#666f7f",
+          "#89919f",
+          "#acb1b9",
+          "#ced0d4",
+          "#f2f2f3"
+        ]
+      },
+      "state-ok-text": {
+        "role": "state",
+        "displayName": "OK state (tinted green) text"
+      },
+      "state-warn-text": {
+        "role": "state",
+        "displayName": "Warn state (tinted amber) text"
+      },
+      "state-bad-text": {
+        "role": "state",
+        "displayName": "Bad state (tinted red) text"
+      },
+      "state-busy-text": {
+        "role": "state",
+        "displayName": "Busy state (tinted blue) text"
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "App Title",
+        "purpose": "KR810 Control title in the header."
+      },
+      "title": {
+        "displayName": "State Pill",
+        "purpose": "Process state readout."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Global default; buttons 600, tabs 700."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Hints, subtitle, chips."
+      },
+      "label": {
+        "displayName": "Card Title",
+        "purpose": "Uppercase muted section labels and table headers."
+      },
+      "numeric-large": {
+        "displayName": "Numeric Large",
+        "purpose": "TCP X/Y/Z and cycle stats."
+      },
+      "numeric": {
+        "displayName": "Numeric",
+        "purpose": "Joint values J1–J7."
+      },
+      "log": {
+        "displayName": "Log",
+        "purpose": "Nhật ký log text."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "none",
+        "value": "none",
+        "purpose": "Qt style sheets carry no transitions; state changes are instant by design."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "window-min",
+        "value": "1120x680"
+      },
+      {
+        "name": "window-max-default",
+        "value": "1600x960"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Neutral Button",
+      "kind": "button",
+      "refersTo": "button-neutral",
+      "description": "Default command button for non-decisive actions.",
+      "html": "<button class=\"ds-btn\">Dạy / chỉnh điểm A' · A · B' · B</button>",
+      "css": ".ds-btn{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;font-size:13px;font-weight:600;border-radius:8px;padding:7px 12px;min-height:22px;cursor:pointer;transition:background .12s;background:#1d222b;color:#e7eaf0;border:1px solid #3a4351;}.ds-btn:hover{background:#252b36;}.ds-btn:active{background:#2a313c;}.ds-btn:focus-visible{outline:2px solid #3b82f6;outline-offset:2px;}.ds-btn:disabled{background:#161a21;color:#5f6878;border-color:#2a313c;}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one constructive action in a card (Về HOME, save pose, apply route).",
+      "html": "<button class=\"ds-btn-primary\">Về HOME</button>",
+      "css": ".ds-btn-primary{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;font-size:13px;font-weight:600;border-radius:8px;padding:7px 12px;min-height:22px;cursor:pointer;transition:background .12s;background:#3b82f6;color:#fff;border:1px solid #3b82f6;}.ds-btn-primary:hover{background:#5b97f8;}.ds-btn-primary:focus-visible{outline:2px solid #e7eaf0;outline-offset:2px;}.ds-btn-primary:disabled{background:#1d222b;border-color:#2a313c;color:#5f6878;}"
+    },
+    {
+      "name": "Start Button",
+      "kind": "button",
+      "refersTo": "button-start",
+      "description": "BẮT ĐẦU only. Large, solid Go Green.",
+      "html": "<button class=\"ds-btn-start\">BẮT ĐẦU&nbsp;&nbsp;A → B</button>",
+      "css": ".ds-btn-start{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;font-size:13px;font-weight:600;border-radius:8px;padding:7px 12px;min-height:22px;cursor:pointer;transition:background .12s;min-height:34px;font-size:14px;font-weight:800;background:#22c55e;color:#06210f;border:1px solid #22c55e;}.ds-btn-start:hover{background:#3ad070;}.ds-btn-start:focus-visible{outline:2px solid #e7eaf0;outline-offset:2px;}.ds-btn-start:disabled{background:#1d222b;border-color:#2a313c;color:#5f6878;}"
+    },
+    {
+      "name": "Abort Button",
+      "kind": "button",
+      "refersTo": "button-abort",
+      "description": "DỪNG TÁC VỤ: software abort, amber on purpose because it is not an E-stop.",
+      "html": "<div style=\"display:inline-flex;flex-direction:column;align-items:center;gap:2px\"><button class=\"ds-btn-abort\">DỪNG TÁC VỤ</button><span style=\"font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;font-size:11px;color:#8a94a3\">Không phải E-STOP</span></div>",
+      "css": ".ds-btn-abort{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;font-size:13px;font-weight:600;border-radius:8px;padding:7px 12px;min-height:22px;cursor:pointer;transition:background .12s;min-height:34px;min-width:160px;font-size:14px;font-weight:800;background:#f59e0b;color:#2a1a00;border:1px solid #f59e0b;}.ds-btn-abort:hover{background:#f7ad33;}.ds-btn-abort:focus-visible{outline:2px solid #e7eaf0;outline-offset:2px;}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary tools: Xóa, Làm mới, Mặc định, Chạy thử.",
+      "html": "<button class=\"ds-btn-ghost\">Làm mới</button>",
+      "css": ".ds-btn-ghost{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;font-size:13px;font-weight:600;border-radius:8px;padding:7px 12px;min-height:22px;cursor:pointer;transition:background .12s;background:transparent;color:#8a94a3;border:1px solid #2a313c;}.ds-btn-ghost:hover{background:#1d222b;color:#e7eaf0;}.ds-btn-ghost:focus-visible{outline:2px solid #3b82f6;outline-offset:2px;}"
+    },
+    {
+      "name": "Enable Toggle",
+      "kind": "custom",
+      "refersTo": "button-neutral",
+      "description": "ĐIỀU KHIỂN software command gate; neutral when off, green outline (never a solid lamp) when on.",
+      "html": "<button class=\"ds-toggle\" aria-pressed=\"false\" onclick=\"var p=this.getAttribute('aria-pressed')==='true';this.setAttribute('aria-pressed',!p);this.textContent=p?'ĐIỀU KHIỂN: TẮT':'ĐIỀU KHIỂN: BẬT'\">ĐIỀU KHIỂN: TẮT</button>",
+      "css": ".ds-toggle{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;font-size:13px;font-weight:600;border-radius:8px;padding:7px 12px;min-height:22px;cursor:pointer;transition:background .12s;min-width:170px;min-height:30px;font-weight:800;background:#1d222b;color:#e7eaf0;border:1px solid #3a4351;}.ds-toggle:hover{background:#252b36;}.ds-toggle[aria-pressed=true]{background:#0f2a1b;border:2px solid #22c55e;color:#86efac;}.ds-toggle:focus-visible{outline:2px solid #3b82f6;outline-offset:2px;}"
+    },
+    {
+      "name": "State Chips",
+      "kind": "chip",
+      "refersTo": "chip-ok",
+      "description": "Five-state status capsules; meaning always in words.",
+      "html": "<span class=\"ds-chip ok\">Robot ● Kết nối</span> <span class=\"ds-chip busy\">Đang chạy</span> <span class=\"ds-chip warn\">GIẢ LẬP OFFLINE</span> <span class=\"ds-chip bad\">KORD ● Mất</span> <span class=\"ds-chip idle\">MQTT ● —</span>",
+      "css": ".ds-chip{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;display:inline-block;border-radius:12px;padding:4px 11px;font-size:12px;font-weight:700;margin:2px;}.ds-chip.ok{color:#86efac;background:#0f2a1b;border:1px solid #1f5a37;}.ds-chip.warn{color:#fcd34d;background:#2b2210;border:1px solid #5c4718;}.ds-chip.bad{color:#fca5a5;background:#2d1414;border:1px solid #6b2626;}.ds-chip.busy{color:#67e8f9;background:#0b2930;border:1px solid #155e69;}.ds-chip.idle{color:#aeb6c2;background:#1d222b;border:1px solid #2a313c;}"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "custom",
+      "refersTo": "button-primary",
+      "description": "Exclusive choice (direction, start mode); checked segment is Signal Blue.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button role=\"radio\" aria-checked=\"true\" onclick=\"[...this.parentNode.children].forEach(b=>b.setAttribute('aria-checked',b===this))\">A → B (EXPORT)</button><button role=\"radio\" aria-checked=\"false\" onclick=\"[...this.parentNode.children].forEach(b=>b.setAttribute('aria-checked',b===this))\">B → A (IMPORT)</button></div>",
+      "css": ".ds-seg{display:flex;}.ds-seg button{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;flex:1;font-size:13px;font-weight:600;padding:7px 12px;background:#1d222b;color:#8a94a3;border:1px solid #3a4351;cursor:pointer;}.ds-seg button:first-child{border-radius:8px 0 0 8px;}.ds-seg button:last-child{border-radius:0 8px 8px 0;}.ds-seg button:hover{background:#252b36;}.ds-seg button[aria-checked=true]{background:#3b82f6;border-color:#3b82f6;color:#fff;}.ds-seg button:focus-visible{outline:2px solid #e7eaf0;outline-offset:-2px;}"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Recessed well; Signal Blue border on focus.",
+      "html": "<label class=\"ds-field\"><span>Topic</span><input class=\"ds-input\" value=\"MASTER\"></label>",
+      "css": ".ds-field{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;display:flex;align-items:center;gap:10px;font-size:13px;color:#8a94a3;}.ds-input{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;flex:1;font-size:13px;background:#0e1116;color:#e7eaf0;border:1px solid #3a4351;border-radius:7px;padding:5px 8px;min-height:20px;outline:none;}.ds-input:focus{border-color:#3b82f6;}"
+    },
+    {
+      "name": "Card with live values",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Panel Graphite card, uppercase muted title, mono right-aligned machine values.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-title\">VỊ TRÍ KHỚP (ĐỘ)</div><div class=\"ds-grid\"><span>J1</span><b>+0.00</b><span>J5</span><b>-0.00</b><span>J2</span><b>+0.00</b><span>J6</span><b>+90.00</b><span>J3</span><b>+0.01</b><span>J7</span><b>-0.00</b><span>J4</span><b>+90.00</b></div></div>",
+      "css": ".ds-card{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;background:#161a21;border:1px solid #2a313c;border-radius:10px;padding:12px 14px 14px;color:#e7eaf0;width:240px;}.ds-card-title{font-size:11px;font-weight:700;color:#8a94a3;margin-bottom:8px;}.ds-grid{display:grid;grid-template-columns:auto 1fr auto 1fr;column-gap:10px;row-gap:4px;font-size:12px;}.ds-grid span{color:#8a94a3;font-weight:700;}.ds-grid b{font-family:\"JetBrains Mono\",\"Ubuntu Mono\",\"DejaVu Sans Mono\",monospace;font-size:13px;font-weight:600;text-align:right;}"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Text tabs with a 2px Signal Blue underline when selected.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button role=\"tab\" aria-selected=\"true\">Vận hành</button><button role=\"tab\" aria-selected=\"false\">Thủ công</button><button role=\"tab\" aria-selected=\"false\">MQTT</button><button role=\"tab\" aria-selected=\"false\">Lịch sử</button></div>",
+      "css": ".ds-tabs{display:flex;gap:2px;}.ds-tabs button{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;background:transparent;border:none;border-bottom:2px solid transparent;color:#8a94a3;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer;}.ds-tabs button:hover{color:#e7eaf0;}.ds-tabs button[aria-selected=true]{color:#e7eaf0;border-bottom-color:#3b82f6;}.ds-tabs button:focus-visible{outline:2px solid #3b82f6;outline-offset:-2px;}"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "chip-ok",
+      "description": "Header connection chip: painted lamp + title + value; data age in tooltip.",
+      "html": "<span class=\"ds-schip\" title=\"SystemState 0.1 s\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 14 14\"><circle cx=\"7\" cy=\"7\" r=\"6\" fill=\"#0f2a1b\" stroke=\"#86efac\" stroke-width=\"1.2\"/><path d=\"M3.8 7.2 L6.2 9.6 L10.4 4.6\" fill=\"none\" stroke=\"#86efac\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><b>ROS 2</b>&nbsp;Live</span>",
+      "css": ".ds-schip{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 8px;border-radius:12px;font-size:12px;font-weight:700;color:#86efac;background:#0f2a1b;border:1px solid #1f5a37;}.ds-schip b{font-weight:700}"
+    },
+    {
+      "name": "Reset Button",
+      "kind": "button",
+      "refersTo": "button-reset",
+      "description": "RESET takes the start button's place after ERROR/ABORTED. Signal Blue, never red.",
+      "html": "<button class=\"ds-btn-reset\">RESET tác vụ &nbsp;·&nbsp; xác nhận lỗi / dừng</button>",
+      "css": ".ds-btn-reset{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;font-size:14px;font-weight:800;min-height:46px;padding:7px 16px;border-radius:8px;background:#3b82f6;border:1px solid #3b82f6;color:#fff;cursor:pointer}.ds-btn-reset:hover{background:#5b97f8}.ds-btn-reset:focus-visible{outline:2px solid #e7eaf0;outline-offset:2px}"
+    },
+    {
+      "name": "Run Conditions Panel",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Rows mirror existing checks only; preflight-only checks stay pending; no safety claim.",
+      "html": "<div class=\"ds-rc\"><div class=\"ds-rc-t\">ĐIỀU KIỆN CHẠY</div><div class=\"ds-rc-s\">Còn 1 điều kiện chưa đạt</div><div class=\"ds-rc-r\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\"><circle cx=\"7\" cy=\"7\" r=\"6\" fill=\"#0f2a1b\" stroke=\"#86efac\" stroke-width=\"1.2\"/><path d=\"M3.8 7.2 L6.2 9.6 L10.4 4.6\" fill=\"none\" stroke=\"#86efac\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><span>ĐIỀU KHIỂN bật</span><em>Đang bật</em></div><div class=\"ds-rc-r\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\"><circle cx=\"7\" cy=\"7\" r=\"6\" fill=\"#2d1414\" stroke=\"#6b2626\" stroke-width=\"1.2\"/><path d=\"M4.4 4.4 L9.6 9.6 M4.4 9.6 L9.6 4.4\" stroke=\"#fca5a5\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg><span>Vị trí xuất phát</span><em class=\"bad\">Chưa đạt</em></div><div class=\"ds-rc-r\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\"><circle cx=\"7\" cy=\"7\" r=\"6\" fill=\"none\" stroke=\"#3a4351\" stroke-width=\"1.2\"/><path d=\"M4.6 7 L9.4 7\" stroke=\"#5f6878\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg><span>Dịch vụ chuyển động &amp; gripper</span><em>Khi bắt đầu</em></div><div class=\"ds-rc-c\">Chỉ là điều kiện phần mềm. Luôn quan sát trạm và giữ E-STOP trong tầm tay.</div></div>",
+      "css": ".ds-rc{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;background:#161a21;border:1px solid #2a313c;border-radius:10px;padding:12px 14px 14px;width:340px;color:#e7eaf0}.ds-rc-t{font-size:11px;font-weight:700;color:#8a94a3;margin-bottom:6px}.ds-rc-s{font-size:13px;font-weight:600;color:#fca5a5;background:#2d1414;border:1px solid #6b2626;border-radius:8px;padding:8px 10px;margin-bottom:6px}.ds-rc-r{display:flex;align-items:center;gap:8px;font-size:12px;padding:2px 0}.ds-rc-r span{flex:1}.ds-rc-r em{font-style:normal;color:#8a94a3}.ds-rc-r em.bad{color:#fca5a5}.ds-rc-c{font-size:11px;color:#8a94a3;margin-top:6px}"
+    },
+    {
+      "name": "Cycle Stepper",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Preflight + five steps; active row Running Cyan, failed row fault text, mono step times.",
+      "html": "<div class=\"ds-st\"><div class=\"ds-st-r ok\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\"><circle cx=\"7\" cy=\"7\" r=\"6\" fill=\"#0f2a1b\" stroke=\"#86efac\" stroke-width=\"1.2\"/><path d=\"M3.8 7.2 L6.2 9.6 L10.4 4.6\" fill=\"none\" stroke=\"#86efac\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><b>Kiểm tra trước khi chạy</b><i>0.4 s</i></div><div class=\"ds-st-r ok\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\"><circle cx=\"7\" cy=\"7\" r=\"6\" fill=\"#0f2a1b\" stroke=\"#86efac\" stroke-width=\"1.2\"/><path d=\"M3.8 7.2 L6.2 9.6 L10.4 4.6\" fill=\"none\" stroke=\"#86efac\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><b>1. MoveJoint → A'</b><i>1.7 s</i></div><div class=\"ds-st-r busy\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\"><circle cx=\"7\" cy=\"7\" r=\"6\" fill=\"#0b2930\" stroke=\"#155e69\" stroke-width=\"1.2\"/><circle cx=\"7\" cy=\"7\" r=\"2.4\" fill=\"#67e8f9\"/></svg><b>2. Gắp tại A</b><i>0.8 s</i></div><div class=\"ds-st-r\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\"><circle cx=\"7\" cy=\"7\" r=\"6\" fill=\"none\" stroke=\"#3a4351\" stroke-width=\"1.2\"/><path d=\"M4.6 7 L9.4 7\" stroke=\"#5f6878\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg><b>3. MoveJoint A' → B'</b><i></i></div></div>",
+      "css": ".ds-st{font-family:\"Inter\",\"Segoe UI\",\"Ubuntu\",\"Noto Sans\",sans-serif;background:#161a21;border:1px solid #2a313c;border-radius:10px;padding:12px 14px;width:260px}.ds-st-r{display:flex;align-items:center;gap:8px;font-size:12px;color:#8a94a3;padding:3px 0}.ds-st-r b{flex:1;font-weight:400}.ds-st-r.ok b{color:#e7eaf0;font-weight:600}.ds-st-r.busy b{color:#67e8f9;font-weight:700}.ds-st-r i{font-style:normal;font-family:\"JetBrains Mono\",\"Ubuntu Mono\",monospace;font-size:11px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Control Room Console",
+    "overview": "KR810 Control is a quiet dark console that sits next to a moving robot. At rest it is almost monochrome: graphite panels on near-black, separated by thin seams rather than shadows, with muted grey labels and exact monospaced numerals. Color is held back so that when it appears it means something. Green says connected, ready, or go. Amber says interrupted, simulated, or needs attention. Blue says this is selected or this is the action. Red says something is wrong.\n\nIt is a dense, single-window desktop layout built for an operator whose eyes keep moving between the screen and the cell. A header strip carries identity, connection chips, the software command gate, and the abort action. Below it, three columns hold process state and live positions on the left, the 3D model in the center, and tabbed task controls on the right. A full-width log runs along the bottom. Nothing animates for its own sake, and nothing is decorated.\n\nComponents are firm and unambiguous. The few decisive actions (start, abort, save a pose, apply a route) get solid fills. Everything else stays neutral or ghost, so the decisive actions read at a glance. A state is always written in words as well as color.",
+    "keyCharacteristics": [
+      "Near-black canvas with three graphite surface steps; depth comes from tone, never shadow.",
+      "Five-state semantic system (ok / warn / bad / busy / idle), each a tinted text + background + border triplet.",
+      "Monospaced numerals for every live machine value (joints, TCP, cycle stats, log).",
+      "Uppercase muted card titles as the only section ornament.",
+      "Vietnamese operator labels; type must cover full Vietnamese diacritics."
+    ],
+    "rules": [
+      {
+        "name": "The Red Is Not A Button Rule",
+        "body": "Fault Red never fills a control the operator presses. Software ABORT is not an emergency stop, so DỪNG TÁC VỤ is Hold Amber. Nothing on screen may look like the robot's physical E-STOP.",
+        "section": "colors"
+      },
+      {
+        "name": "The Color Means State Rule",
+        "body": "Every hue outside the graphite neutrals encodes a state or an action. No color is used for decoration, branding, or grouping.",
+        "section": "colors"
+      },
+      {
+        "name": "The Words Too Rule",
+        "body": "A state chip, badge, pill, or banner always carries its meaning in text (\"Kết nối\", \"✓ sẵn sàng\", \"chưa có\"). Color only reinforces it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Measured Value Rule",
+        "body": "Any number that came from the robot, KORD, or telemetry is set in the mono stack, right-aligned in its column, and given a fixed number of decimals and an explicit sign.",
+        "section": "typography"
+      },
+      {
+        "name": "The Fixed Stations Rule",
+        "body": "The header actions, the status column, the action footer and the log never move or hide. Operators find the abort action, the current state and Start/RESET in the same place at every tested size (1120 × 680, 1280 × 720, 1500 × 900).",
+        "section": "layout"
+      },
+      {
+        "name": "The No Shadow Rule",
+        "body": "Do not add drop shadows or glows. To lift something, step it one tone up the graphite ladder and give it a seam.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Pinned Decision Rule",
+        "body": "The decisive action of a tab never scrolls out of view. Configuration may scroll; Start/RESET may not.",
+        "section": "layout"
+      }
+    ],
+    "dos": [
+      "Do take every color from `kr810_gui/ui/theme.py` tokens and choose a look through `variant` / `size` / `state` properties or an `objectName`. New looks go in `STYLE_SHEET`, not in `setStyleSheet` calls on individual widgets.",
+      "Do use `set_state(widget, \"ok\" | \"warn\" | \"bad\" | \"busy\" | \"idle\")` for anything that reports status, and write the state in words.",
+      "Do derive any readiness or progress row from a check the application already performs; show checks that cannot be evaluated yet as *pending*.",
+      "Do escape `&` as `&&` in every button and segment label (Qt mnemonics).",
+      "Do keep exactly one solid-filled decisive action per card. Everything else in the card is neutral or ghost.",
+      "Do mark simulated or offline context in Hold Amber (the GIẢ LẬP OFFLINE chip) wherever results could be mistaken for the real cell.",
+      "Do set live machine values in the mono stack with a fixed number of decimals and an explicit sign."
+    ],
+    "donts": [
+      "Don't fill any button with Fault Red, and don't style DỪNG TÁC VỤ, ĐIỀU KHIỂN, or anything else to resemble an emergency stop.",
+      "Don't use color as the only carrier of state, and don't use Unicode glyphs (● ■ ✓) as icons; use the painted Status Mark.",
+      "Don't claim the cell is safe or ready in any summary. Wording stays at \"điều kiện phần mềm\".",
+      "Don't add shadows, glows, gradients, or decorative color.",
+      "Don't move or hide the header actions, the status column, or the log to make room for something else.",
+      "Don't hard-code hex values outside `theme.py`. The 3D viewer fallback is styled through `QLabel#ViewerMessage` in the application style sheet."
+    ]
+  }
+}

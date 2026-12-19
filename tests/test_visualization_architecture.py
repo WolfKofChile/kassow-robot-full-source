@@ -88,5 +88,20 @@ class VisualizationArchitectureTests(unittest.TestCase):
             self.assertNotEqual(assets.cache_bundle_path.parent, assets.source_bundle_dir)
 
 
+class ViewerPresentationTests(unittest.TestCase):
+    def test_background_separates_the_dark_robot_links(self):
+        from kr810_gui.visualization import viewer
+        r, g, b = viewer.VIEW_BACKGROUND_RGB
+        luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        self.assertGreater(luminance, 0.10)
+        self.assertLess(luminance, 0.20)  # still a dark console surface
+
+    def test_camera_presets_frame_the_robot_closely(self):
+        from kr810_gui.visualization import viewer
+        self.assertLessEqual(viewer.VIEW_DISTANCE_FACTOR, 1.3)
+        source = (PROJECT_ROOT / "kr810_gui" / "visualization" / "viewer.py").read_text(encoding="utf-8")
+        self.assertIn("span * VIEW_DISTANCE_FACTOR", source)
+
+
 if __name__ == "__main__":
     unittest.main()

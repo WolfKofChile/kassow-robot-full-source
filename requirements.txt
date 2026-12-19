@@ -1,3 +1,9 @@
-PySide6>=6.5
-paho-mqtt>=1.6
-vtk>=9.2
+# Runtime Python dependencies (ROS 2 Humble, rclpy and kr_msgs come from the
+# sourced ROS workspaces, not from pip). Upper bounds keep a fresh install on
+# the same major versions that the lab machine was validated with.
+PySide6>=6.5,<7
+paho-mqtt>=1.6,<3
+vtk>=9.2,<10
+
+# Optional, only for scripts/analyze_telemetry.py --plots
+# matplotlib>=3.5,<4

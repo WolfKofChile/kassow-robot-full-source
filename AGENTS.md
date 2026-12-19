@@ -24,6 +24,13 @@ This repository controls real hardware.
 - APP ENABLE is only a software command gate.
 - Preserve Teach Pendant and hardware safety behavior.
 - Ask for explicit approval before any physical-motion test.
+- Never weaken the phase-1 gates: continuous direct-KORD arrival gate, jog
+  dead-man, start-pose gate (constants in settings/motion.py).
+- Telemetry and visualization are observers only; they must never change
+  control flow.
+- Prove behaviour changes on the offline backend (python3 -m kr810_gui.offline,
+  tests/test_offline_backend.py) before proposing a physical test, and never
+  present offline results as robot measurements.
 
 ## Current motion policy
 
@@ -34,26 +41,22 @@ Use:
 - MoveJoint for long-distance transfer.
 - MoveLinear for local approach/retract around pick/place points.
 
-Four taught poses are used:
+Processes are step lists built by the operator (spec
+docs/superpowers/specs/2026-12-11-process-lists-design.md): `processes/` (model,
+checks, files), `tasks/process.py` (runs the steps), `application/process_control.py`
+(gates, gripper opening, warehouse commands, MQTT wait). Invariants:
 
-- A' = approach pose for station A
-- A  = station A
-- B' = approach pose for station B
-- B  = station B
+- every run starts at HOME (3 deg) with the gripper opened and acknowledged;
+- an EXPORT/IMPORT list arms the CONVOFF wait *before* it sends export (the
+  warehouse brings the tray out);
+- RFID, import and then CONVON only after every step finished; an error,
+  ABORT, refusal or "Chạy ngay" never publishes them (spec
+  docs/superpowers/specs/2026-12-19-warehouse-return-tray-design.md);
+- a "may be holding an item" note (cell_state.json) blocks every run;
+- next to a part the arm leaves straight up before any MoveJoint.
 
-Forward A -> B:
-
-Current -> A'  : MoveJoint
-A' -> A        : MoveLinear
-Grip
-A -> A'        : MoveLinear
-A' -> B'       : MoveJoint
-B' -> B        : MoveLinear
-Release
-B -> B'        : MoveLinear
-B' -> HOME     : MoveJoint
-
-Reverse B -> A is symmetrical.
+The old A, A', B, B' cycle (`run_phase1_pick_place`, `start_mqtt_pick_place_process`,
+`tasks/pick_place.py`) stays in the code but nothing in the GUI or MQTT calls it.
 
 ## HOME
 
@@ -111,10 +114,12 @@ Do not hard-code passwords or credentials into source files.
 
 Current lab-standard EXPORT/IMPORT flow (plain-text on topic MASTER):
 
-operator arms EXPORT (or IMPORT) in the GUI
--> receive fresh, non-retained MASTER = CONVOFF (from ESP32 sensor)
--> robot A -> B (IMPORT: B -> A)
--> app publishes MASTER = CONVON only after successful physical completion
+operator confirms an EXPORT (or IMPORT) list in the GUI -> gripper opens
+-> app arms the sensor wait, then sends export (or the warehouse sends its own)
+-> receive fresh, non-retained MASTER = CONVOFF (from the ESP sensor)
+-> robot runs the steps of the list
+-> app sends RFID, then import (tray back), then MASTER = CONVON, only after
+   successful physical completion
 
 The JSON interlock chain (export_start -> export_ready -> item_at_station ->
 conveyor_stopped -> robot_done -> export_done) is NOT wired in the current
@@ -148,6 +153,10 @@ Before editing:
 6. Run static/syntax checks.
 7. Show git diff.
 8. Do not run physical robot commands.
+
+Application decisions live in kr810_gui/application/ (RobotApplication,
+explicit process and MQTT state machines); ros_node.py is only the ROS binding.
+Physical test procedures are in docs/EXPERIMENT_PLAN.md.
 
 Read the existing contract tests before changing architecture or compatibility
 surfaces. Final subsystem boundaries are documented in `docs/ARCHITECTURE.md`:

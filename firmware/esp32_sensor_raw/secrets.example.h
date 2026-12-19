@@ -1,10 +1,7 @@
 #pragma once
 
-// Copy this file to secrets.h and fill in the machine-local values.
-// Never commit secrets.h.
+// Copy this file to secrets.h and fill in the machine-local Wi-Fi values.
+// Never commit secrets.h. The MQTT broker is anonymous (no username/password);
+// its address lives in mqtt_config.h.
 const char* WIFI_SSID = "YOUR_WIFI_SSID";
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
-
-// Used only when MQTT_USE_AUTH is 1 in mqtt_config.h.
-const char* MQTT_USERNAME = "YOUR_MQTT_USERNAME";
-const char* MQTT_PASSWORD = "YOUR_MQTT_PASSWORD";

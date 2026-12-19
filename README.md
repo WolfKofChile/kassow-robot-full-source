@@ -24,9 +24,29 @@ python3 main.py
 
 Do not use application startup as a unit-test command on a machine connected to the robot.
 
+## Offline simulation (no robot, ROS or broker)
+
+The same application core runs on a simulated cell, with runtime data in a sandbox:
+
+```bash
+python3 -m kr810_gui.offline                   # GUI; MQTT tab has a simulated ESP32 trigger button
+python3 -m kr810_gui.offline --auto-trigger 2  # simulated ESP32 fires 2 s after EXPORT/IMPORT is armed
+```
+
+## Telemetry and analysis (thesis)
+
+Every cycle is recorded read-only to `~/.local/share/kr810_control/telemetry/<date>/<cycle>.jsonl`.
+
+```bash
+python3 scripts/analyze_telemetry.py --backend "ROS 2" --out results/ --plots
+python3 scripts/offline_experiment.py --cycles 30 --mode mqtt --out ~/kr810_offline   # validate the chain offline
+```
+
+Physical test and experiment procedures: [docs/EXPERIMENT_PLAN.md](docs/EXPERIMENT_PLAN.md). Roadmap and status: [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## Architecture
 
-The GUI delegates process decisions to `RosNode` and application APIs. Bidirectional sequencing is owned by `PickPlaceTask`, actuation behavior by `MotionController` and `GripperController`, ROS message/service details by ROS adapters, and direct physical feedback by the KORD adapter. MQTT settings, protocol, validation, and Paho transport are separate modules. Taught-point persistence is isolated behind a repository. Visualization is an independent presentation path.
+The GUI delegates process decisions to `RobotApplication` (`application/core.py`), which is bound to the real robot by `RosNode` and to a simulated cell by `OfflineBackend`. The process and MQTT workflows are explicit state machines. Bidirectional sequencing is owned by `PickPlaceTask`, actuation behavior by `MotionController` and `GripperController`, ROS message/service details by ROS adapters, and direct physical feedback by the KORD adapter. MQTT settings, protocol, validation, and Paho transport are separate modules. Taught-point persistence is isolated behind a repository. Visualization is an independent presentation path.
 
 See [docs/APP_OVERVIEW.md](docs/APP_OVERVIEW.md) for a complete overview (also intended as context for other agents), plus [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/ROBOT_TASK.md](docs/ROBOT_TASK.md).
 
@@ -42,8 +62,11 @@ successful physical robot task.
 - `.env.local`: ignored machine-specific overrides and credentials
 - `.env.example`: safe configuration template
 - `kr810_gui/settings/`: source-controlled defaults
-- `~/.config/kr810_control/phase1_points.json`: safety-critical cell taught points
+- `~/.config/kr810_control/phase1_points.json`: old cell taught points (no longer read)
+- `~/.config/kr810_control/{processes/,tray.json,process_codes.json,cell_state.json}`: process lists and cell data
 - `models/kr810/`: project-local portable visualization model when present
+- `~/.config/kr810_control/mqtt_flow.json`: operator-selected MQTT trigger/completion route
+- `~/.local/share/kr810_control/telemetry/`: cycle telemetry (measurement data)
 - `~/.cache/kr810_control/visualization/`: optional generated visualization cache
 
 Never commit `.env.local` or overwrite the taught-point file during development. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) and [docs/MQTT_PROTOCOL.md](docs/MQTT_PROTOCOL.md).
@@ -53,10 +76,7 @@ Never commit `.env.local` or overwrite the taught-point file during development.
 These checks are pure and do not require a robot, ROS graph, KORD connection, broker, ESP32, or PLC:
 
 ```bash
-QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests
-python3 -m compileall -q kr810_gui tests
-QT_QPA_PLATFORM=offscreen python3 -c "import kr810_gui.gui; import kr810_gui.visualization"
-git diff --check
+bash scripts/check_project.sh        # compile + all pure tests + git checks
 ```
 
 ## Git workflow

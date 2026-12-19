@@ -22,7 +22,7 @@ setup(
     name=package_name,
     version="1.0.0",
     packages=find_packages(),
-    package_data={"kr810_gui": ["native/*.cpp"]},
+    package_data={"kr810_gui": ["native/*.cpp", "ui/assets/*.svg"]},
     data_files=data_files,
     install_requires=["setuptools"],
     zip_safe=False,
@@ -34,6 +34,7 @@ setup(
         "console_scripts": [
             "kr810_gui = kr810_gui.main:main",
             "kr810_peripheral_sim = kr810_gui.simulation.cli:main",
+            "kr810_offline = kr810_gui.offline.__main__:main",
         ],
     },
 )

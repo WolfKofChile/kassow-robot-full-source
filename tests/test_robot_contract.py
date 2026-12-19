@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "kr810_gui" / "settings" / "motion.py"
 ROS_NODE_PATH = ROOT / "kr810_gui" / "ros_node.py"
+APP_CORE_PATH = ROOT / "kr810_gui" / "application" / "core.py"
 ROS_SERVICES_PATH = ROOT / "kr810_gui" / "ros" / "services.py"
 MOTION_CONTROLLER_PATH = ROOT / "kr810_gui" / "robot" / "motion.py"
 PICK_PLACE_TASK_PATH = ROOT / "kr810_gui" / "tasks" / "pick_place.py"
@@ -37,6 +38,7 @@ class RobotMotionContractTests(unittest.TestCase):
     def setUpClass(cls):
         cls.config_tree = parsed(CONFIG_PATH)
         cls.ros_tree = parsed(ROS_NODE_PATH)
+        cls.app_tree = parsed(APP_CORE_PATH)
         cls.ros_services_tree = parsed(ROS_SERVICES_PATH)
         cls.motion_tree = parsed(MOTION_CONTROLLER_PATH)
         cls.pick_place_tree = parsed(PICK_PLACE_TASK_PATH)
@@ -48,7 +50,7 @@ class RobotMotionContractTests(unittest.TestCase):
         )
 
     def test_bidirectional_task_uses_preserved_hybrid_sequence(self):
-        method = class_method(self.ros_tree, "RosNode", "run_phase1_pick_place")
+        method = class_method(self.app_tree, "RobotApplication", "run_phase1_pick_place")
         source = ast.unparse(method)
         self.assertIn("task = PickPlaceTask", source)
         self.assertIn("task.prepare(points, direction, joint_speed, linear_speed)", source)
@@ -79,7 +81,7 @@ class RobotMotionContractTests(unittest.TestCase):
         )
 
     def test_move_joint_uses_velocity_and_direct_kord_arrival_gating(self):
-        wrapper = class_method(self.ros_tree, "RosNode", "_execute_move")
+        wrapper = class_method(self.app_tree, "RobotApplication", "_execute_move")
         self.assertIn("self.motion_controller.move_joint", ast.unparse(wrapper))
         method = class_method(self.motion_tree, "MotionController", "move_joint")
         source = ast.unparse(method)
@@ -93,7 +95,7 @@ class RobotMotionContractTests(unittest.TestCase):
         self.assertNotIn("requested_duration", source)
 
     def test_move_linear_uses_velocity_and_physical_pose_arrival(self):
-        wrapper = class_method(self.ros_tree, "RosNode", "_execute_linear_target")
+        wrapper = class_method(self.app_tree, "RobotApplication", "_execute_linear_target")
         self.assertIn("self.motion_controller.move_linear", ast.unparse(wrapper))
         method = class_method(self.motion_tree, "MotionController", "move_linear")
         source = ast.unparse(method)
@@ -104,6 +106,17 @@ class RobotMotionContractTests(unittest.TestCase):
         self.assertIn("rot_error <= CARTESIAN_ORIENTATION_TOLERANCE_DEG", source)
         self.assertIn("if service_done and target_arrived", source)
         self.assertNotIn("requested_duration", source)
+
+    def test_ros_node_is_a_thin_binding_of_the_application_core(self):
+        node = next(
+            n for n in self.ros_tree.body if isinstance(n, ast.ClassDef) and n.name == "RosNode"
+        )
+        bases = {ast.unparse(base) for base in node.bases}
+        self.assertEqual(bases, {"Node", "RobotApplication"})
+        source = ast.unparse(node)
+        self.assertIn("self._init_application(", source)
+        for forbidden in ("run_phase1_pick_place", "PickPlaceTask", "MqttWorkflow"):
+            self.assertNotIn(forbidden, source)
 
     def test_ros_adapter_preserves_velocity_request_contract(self):
         joint = ast.unparse(

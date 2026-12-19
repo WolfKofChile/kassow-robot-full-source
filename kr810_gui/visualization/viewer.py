@@ -17,6 +17,11 @@ from .model import (
     vec3 as _vec3,
 )
 
+# Presentation only. Raised Graphite (#1d222b) lets the dark KR810 links read
+# against the background; presets frame the robot instead of leaving it small.
+VIEW_BACKGROUND_RGB = (0.114, 0.133, 0.169)
+VIEW_DISTANCE_FACTOR = 1.15
+
 
 class RobotModelWidget(QWidget):
     """VTK KR810 viewer with URDF/Xacro kinematics.
@@ -48,11 +53,10 @@ class RobotModelWidget(QWidget):
 
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
-        self.message = QLabel("Preparing 3D viewer…")
+        self.message = QLabel("Đang chuẩn bị khung nhìn 3D…")
+        self.message.setObjectName("ViewerMessage")  # styled by the application style sheet
         self.message.setAlignment(Qt.AlignCenter)
-        self.message.setStyleSheet(
-            "background:#0e1116;border-radius:10px;color:#8a94a3;font-size:14px;padding:18px;"
-        )
+        self.message.setWordWrap(True)
         self._layout.addWidget(self.message)
 
         # Lazy initialization: let Qt finish creating/showing its native window
@@ -83,7 +87,7 @@ class RobotModelWidget(QWidget):
             self._vtk_mapper_cls = vtkPolyDataMapper
             self.vtk_widget = QVTKRenderWindowInteractor(self)
             self.renderer = vtkRenderer()
-            self.renderer.SetBackground(0.06, 0.07, 0.09)
+            self.renderer.SetBackground(*VIEW_BACKGROUND_RGB)
             self.vtk_widget.GetRenderWindow().AddRenderer(self.renderer)
             self.interactor = self.vtk_widget.GetRenderWindow().GetInteractor()
 
@@ -102,9 +106,10 @@ class RobotModelWidget(QWidget):
             self._vtk_ok = True
         except Exception as exc:
             self.message.setText(
-                "3D viewer unavailable. Robot control remains usable.\n\n"
-                f"{type(exc).__name__}: {exc}"
+                "Không hiển thị được mô hình 3D.\n"
+                "Điều khiển robot vẫn hoạt động bình thường."
             )
+            self.message.setToolTip(f"{type(exc).__name__}: {exc}")
         finally:
             self._vtk_initializing = False
 
@@ -520,7 +525,7 @@ class RobotModelWidget(QWidget):
             return
         preset = str(preset).lower()
         center, span = self._scene_center_and_span()
-        d = span * 1.7
+        d = span * VIEW_DISTANCE_FACTOR
         views = {
             "front": ((0.0, -d, 0.0), (0.0, 0.0, 1.0)),
             "rear": ((0.0, d, 0.0), (0.0, 0.0, 1.0)),

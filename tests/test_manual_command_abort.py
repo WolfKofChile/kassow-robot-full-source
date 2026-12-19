@@ -1,6 +1,6 @@
 """Manual commands must never clear an ABORT requested for a running task.
 
-Pure test: RosNode methods are extracted from source with ``ast`` so no ROS,
+Pure test: RobotApplication methods are extracted from source with ``ast`` so no ROS,
 KORD, broker, robot motion, or gripper call is involved.
 """
 
@@ -9,7 +9,7 @@ import threading
 import unittest
 from pathlib import Path
 
-ROS_NODE_PATH = Path(__file__).resolve().parents[1] / "kr810_gui" / "ros_node.py"
+ROS_NODE_PATH = Path(__file__).resolve().parents[1] / "kr810_gui" / "application" / "core.py"
 MANUAL_COMMANDS = ("move_point", "cartesian_step", "move_linear_pose", "_start_gripper")
 
 
@@ -17,7 +17,7 @@ def _ros_node_class():
     tree = ast.parse(ROS_NODE_PATH.read_text(encoding="utf-8"))
     return next(
         node for node in tree.body
-        if isinstance(node, ast.ClassDef) and node.name == "RosNode"
+        if isinstance(node, ast.ClassDef) and node.name == "RobotApplication"
     )
 
 
